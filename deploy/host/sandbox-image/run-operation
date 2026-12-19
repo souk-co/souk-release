@@ -1,0 +1,407 @@
+#!/usr/local/bin/python3
+"""Image-owned launcher for one immutable Python reduction Operation."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tarfile
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+OPERATION_ROOT = Path("/tmp/mar-operation")
+BUNDLE_ARCHIVE_PATH = OPERATION_ROOT / "bundle.tar.gz"
+BUNDLE_ROOT = OPERATION_ROOT / "bundle"
+INPUT_PATH = OPERATION_ROOT / "input.json"
+OUTPUT_PATH = OPERATION_ROOT / "output.json"
+MANIFEST_PATH = BUNDLE_ROOT / "operation.json"
+
+_MANIFEST_KEYS = {
+    "schema_version",
+    "name",
+    "runtime",
+    "entrypoint",
+    "observation_schema",
+    "state_schema",
+}
+_OPERATION_NAME = re.compile(r"^[a-z][a-z0-9-]*$")
+_SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
+_CHILD_ENV = {
+    "PATH": "/usr/local/bin:/usr/bin:/bin",
+    "LANG": "C.UTF-8",
+    "LC_ALL": "C.UTF-8",
+    "PYTHONDONTWRITEBYTECODE": "1",
+}
+
+PROTOCOL_V1_MAX_INPUT_BYTES = 16 * 1024 * 1024
+PROTOCOL_V1_MAX_BUNDLE_ARCHIVE_BYTES = 64 * 1024 * 1024
+PROTOCOL_V1_MAX_ARCHIVE_MEMBERS = 4_096
+PROTOCOL_V1_MAX_ARCHIVE_FILE_BYTES = 64 * 1024 * 1024
+PROTOCOL_V1_MAX_EXTRACTED_BYTES = 256 * 1024 * 1024
+PROTOCOL_V1_MAX_OUTPUT_BYTES = 16 * 1024 * 1024
+
+_HASH_CHUNK_BYTES = 1024 * 1024
+
+
+class RunnerError(RuntimeError):
+    """The fixed launcher rejected the bundle or its output."""
+
+
+class ChildOperationError(RunnerError):
+    """The pinned Python entrypoint exited unsuccessfully."""
+
+    def __init__(self, returncode: int) -> None:
+        super().__init__(f"operation entrypoint exited with status {returncode}")
+        self.returncode = returncode
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
+def _object_without_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
+def _bounded_regular_file_size(
+    path: Path,
+    *,
+    description: str,
+    max_bytes: int,
+) -> int:
+    try:
+        metadata = path.lstat()
+    except OSError as exc:
+        raise RunnerError(f"{description} is unavailable") from exc
+    if not stat.S_ISREG(metadata.st_mode):
+        raise RunnerError(f"{description} must be a regular file")
+    if metadata.st_size > max_bytes:
+        raise RunnerError(
+            f"{description} exceeds protocol v1 limit of {max_bytes} bytes"
+        )
+    return metadata.st_size
+
+
+def _read_bounded_regular_file(
+    path: Path,
+    *,
+    description: str,
+    max_bytes: int,
+) -> bytes:
+    expected_size = _bounded_regular_file_size(
+        path,
+        description=description,
+        max_bytes=max_bytes,
+    )
+    try:
+        with path.open("rb") as source:
+            value = source.read(max_bytes + 1)
+    except OSError as exc:
+        raise RunnerError(f"{description} is unavailable") from exc
+    if len(value) > max_bytes:
+        raise RunnerError(
+            f"{description} exceeds protocol v1 limit of {max_bytes} bytes"
+        )
+    if len(value) != expected_size:
+        raise RunnerError(f"{description} changed while being read")
+    return value
+
+
+def _load_json_object(
+    path: Path,
+    *,
+    description: str,
+    max_bytes: int,
+) -> dict[str, Any]:
+    try:
+        raw_value = _read_bounded_regular_file(
+            path,
+            description=description,
+            max_bytes=max_bytes,
+        )
+        value = json.loads(
+            raw_value.decode("utf-8"),
+            object_pairs_hook=_object_without_duplicate_keys,
+            parse_constant=_reject_json_constant,
+        )
+    except RunnerError:
+        raise
+    except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise RunnerError(f"{description} is not one valid JSON object") from exc
+    if not isinstance(value, dict):
+        raise RunnerError(f"{description} must be one JSON object")
+    return value
+
+
+def _expected_bundle_digest() -> str:
+    request = _load_json_object(
+        INPUT_PATH,
+        description="ReductionRequest",
+        max_bytes=PROTOCOL_V1_MAX_INPUT_BYTES,
+    )
+    if (
+        type(request.get("protocol_version")) is not int
+        or request["protocol_version"] != 1
+    ):
+        raise RunnerError("ReductionRequest protocol_version must be 1")
+    operation = request.get("operation")
+    if not isinstance(operation, dict):
+        raise RunnerError("ReductionRequest.operation must be an object")
+    digest = operation.get("bundle_sha256")
+    if not isinstance(digest, str) or _SHA256_HEX.fullmatch(digest) is None:
+        raise RunnerError("ReductionRequest.operation.bundle_sha256 is invalid")
+    return digest
+
+
+def _verify_bundle_digest(expected_digest: str) -> None:
+    expected_size = _bounded_regular_file_size(
+        BUNDLE_ARCHIVE_PATH,
+        description="operation bundle archive",
+        max_bytes=PROTOCOL_V1_MAX_BUNDLE_ARCHIVE_BYTES,
+    )
+    archive_digest = hashlib.sha256()
+    bytes_read = 0
+    try:
+        with BUNDLE_ARCHIVE_PATH.open("rb") as source:
+            while chunk := source.read(_HASH_CHUNK_BYTES):
+                bytes_read += len(chunk)
+                if bytes_read > PROTOCOL_V1_MAX_BUNDLE_ARCHIVE_BYTES:
+                    raise RunnerError(
+                        "operation bundle archive exceeds protocol v1 limit of "
+                        f"{PROTOCOL_V1_MAX_BUNDLE_ARCHIVE_BYTES} bytes"
+                    )
+                archive_digest.update(chunk)
+    except RunnerError:
+        raise
+    except OSError as exc:
+        raise RunnerError("operation bundle archive is unavailable") from exc
+    if bytes_read != expected_size:
+        raise RunnerError("operation bundle archive changed while being read")
+    if archive_digest.hexdigest() != expected_digest:
+        raise RunnerError("operation bundle sha256 does not match ReductionRequest")
+
+
+def _safe_member_path(member: tarfile.TarInfo) -> PurePosixPath:
+    name = member.name
+    if "\x00" in name or "\\" in name:
+        raise RunnerError(f"unsafe archive member path: {name!r}")
+    normalized_name = name[:-1] if member.isdir() and name.endswith("/") else name
+    path = PurePosixPath(normalized_name)
+    if (
+        normalized_name in {"", "."}
+        or path.is_absolute()
+        or normalized_name != str(path)
+        or any(part in {"", ".", ".."} for part in path.parts)
+    ):
+        raise RunnerError(f"unsafe archive member path: {name!r}")
+    if member.issym() or member.islnk() or member.isdev():
+        raise RunnerError(f"unsafe archive member type: {name!r}")
+    if not (member.isfile() or member.isdir()):
+        raise RunnerError(f"unsupported archive member type: {name!r}")
+    return path
+
+
+def _extract_bundle() -> None:
+    try:
+        with tarfile.open(BUNDLE_ARCHIVE_PATH, mode="r:gz") as archive:
+            members: list[tuple[tarfile.TarInfo, PurePosixPath]] = []
+            seen: set[PurePosixPath] = set()
+            extracted_bytes = 0
+            for member in archive:
+                if len(members) >= PROTOCOL_V1_MAX_ARCHIVE_MEMBERS:
+                    raise RunnerError(
+                        "operation bundle archive exceeds protocol v1 member limit of "
+                        f"{PROTOCOL_V1_MAX_ARCHIVE_MEMBERS}"
+                    )
+                path = _safe_member_path(member)
+                if path in seen:
+                    raise RunnerError(f"duplicate archive member path: {member.name!r}")
+                seen.add(path)
+                if member.size < 0:
+                    raise RunnerError(
+                        f"archive member has a negative size: {member.name!r}"
+                    )
+                if member.isdir() and member.size != 0:
+                    raise RunnerError(
+                        f"archive directory has content bytes: {member.name!r}"
+                    )
+                if member.isfile():
+                    if member.size > PROTOCOL_V1_MAX_ARCHIVE_FILE_BYTES:
+                        raise RunnerError(
+                            f"archive file exceeds protocol v1 limit of "
+                            f"{PROTOCOL_V1_MAX_ARCHIVE_FILE_BYTES} bytes: {member.name!r}"
+                        )
+                    extracted_bytes += member.size
+                    if extracted_bytes > PROTOCOL_V1_MAX_EXTRACTED_BYTES:
+                        raise RunnerError(
+                            "operation bundle archive exceeds protocol v1 extracted limit of "
+                            f"{PROTOCOL_V1_MAX_EXTRACTED_BYTES} bytes"
+                        )
+                members.append((member, path))
+            if BUNDLE_ROOT.exists():
+                shutil.rmtree(BUNDLE_ROOT)
+            BUNDLE_ROOT.mkdir(parents=True)
+            root = BUNDLE_ROOT.resolve()
+            for member, path in members:
+                destination = (BUNDLE_ROOT / str(path)).resolve()
+                try:
+                    destination.relative_to(root)
+                except ValueError as exc:
+                    raise RunnerError(
+                        f"archive member escapes extraction root: {member.name!r}"
+                    ) from exc
+                if member.isdir():
+                    destination.mkdir(parents=True, exist_ok=True)
+                    destination.chmod(0o755)
+                    continue
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                source = archive.extractfile(member)
+                if source is None:
+                    raise RunnerError(f"archive file has no content: {member.name!r}")
+                with source, destination.open("xb") as target:
+                    shutil.copyfileobj(source, target)
+                destination.chmod(0o644)
+    except RunnerError:
+        raise
+    except (OSError, tarfile.TarError) as exc:
+        raise RunnerError("operation bundle is not a valid tar.gz archive") from exc
+
+
+def _normalized_python_entrypoint(value: object) -> str:
+    if not isinstance(value, str) or "\x00" in value or "\\" in value:
+        raise RunnerError("operation manifest entrypoint is invalid")
+    path = PurePosixPath(value)
+    if (
+        not value
+        or path.is_absolute()
+        or value != str(path)
+        or any(part in {"", ".", ".."} for part in path.parts)
+        or path.suffix != ".py"
+    ):
+        raise RunnerError("operation manifest entrypoint is invalid")
+    return value
+
+
+def _validate_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
+    if set(manifest) != _MANIFEST_KEYS:
+        raise RunnerError("operation.json fields do not match schema_version 1")
+    if type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1:
+        raise RunnerError("operation.json schema_version must be 1")
+    if (
+        not isinstance(manifest["name"], str)
+        or _OPERATION_NAME.fullmatch(manifest["name"]) is None
+    ):
+        raise RunnerError("operation.json name must be a lowercase slug")
+    if manifest["runtime"] != "python":
+        raise RunnerError("operation.json runtime must be python")
+    manifest["entrypoint"] = _normalized_python_entrypoint(manifest["entrypoint"])
+    if not isinstance(manifest["observation_schema"], dict):
+        raise RunnerError("operation.json observation_schema must be an object")
+    if not isinstance(manifest["state_schema"], dict):
+        raise RunnerError("operation.json state_schema must be an object")
+    return manifest
+
+
+def _load_manifest() -> dict[str, Any]:
+    return _validate_manifest(
+        _load_json_object(
+            MANIFEST_PATH,
+            description="operation.json",
+            max_bytes=PROTOCOL_V1_MAX_ARCHIVE_FILE_BYTES,
+        )
+    )
+
+
+def _terminate_child_process_group(process_group_id: int) -> None:
+    try:
+        os.killpg(process_group_id, signal.SIGKILL)
+    except ProcessLookupError:
+        return
+
+
+def _run_entrypoint(entrypoint: str) -> None:
+    path = BUNDLE_ROOT / entrypoint
+    try:
+        metadata = path.lstat()
+    except OSError as exc:
+        raise RunnerError("operation entrypoint is missing") from exc
+    if not stat.S_ISREG(metadata.st_mode):
+        raise RunnerError("operation entrypoint must be a regular file")
+    OUTPUT_PATH.unlink(missing_ok=True)
+    process = subprocess.Popen(
+        [sys.executable, str(path)],
+        cwd=BUNDLE_ROOT,
+        env=_CHILD_ENV,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    try:
+        returncode = process.wait()
+    finally:
+        _terminate_child_process_group(process.pid)
+    if returncode != 0:
+        raise ChildOperationError(returncode)
+
+
+def _validated_output_bytes() -> bytes:
+    raw_value = _read_bounded_regular_file(
+        OUTPUT_PATH,
+        description="operation output.json",
+        max_bytes=PROTOCOL_V1_MAX_OUTPUT_BYTES,
+    )
+    try:
+        value = json.loads(
+            raw_value.decode("utf-8"),
+            object_pairs_hook=_object_without_duplicate_keys,
+            parse_constant=_reject_json_constant,
+        )
+    except (UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise RunnerError("operation output.json is not one valid JSON object") from exc
+    if not isinstance(value, dict):
+        raise RunnerError("operation output.json must be one JSON object")
+    return raw_value
+
+
+def run_operation() -> bytes:
+    expected_digest = _expected_bundle_digest()
+    _verify_bundle_digest(expected_digest)
+    _extract_bundle()
+    manifest = _load_manifest()
+    _run_entrypoint(manifest["entrypoint"])
+    return _validated_output_bytes()
+
+
+LAUNCHER_VERSION = "1.0.0"
+
+
+def main() -> int:
+    if "--version" in sys.argv[1:]:
+        print(f"run-operation {LAUNCHER_VERSION}")
+        return 0
+    try:
+        output = run_operation()
+    except ChildOperationError as exc:
+        print(f"run-operation: {exc}", file=sys.stderr)
+        return exc.returncode if 1 <= exc.returncode <= 255 else 2
+    except (RunnerError, OSError, subprocess.SubprocessError) as exc:
+        print(f"run-operation: {exc}", file=sys.stderr)
+        return 2
+    sys.stdout.buffer.write(output)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

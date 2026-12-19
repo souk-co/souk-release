@@ -1,0 +1,33 @@
+# Souk's own code. The rule set is listed, so a ruff upgrade doesn't change the gate.
+# kit/market keeps its stricter config in kit/market/pyproject.toml.
+target-version = "py311"
+extend-exclude = []
+
+[lint]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "I",
+    "B",
+    "C4",
+    "PIE",
+    "PT011",
+    "RET503",
+    "ERA",
+    "RUF100",
+    "SIM102",
+    "SIM114",
+    "SIM117",
+    "SIM300",
+    "SIM905",
+    "UP",
+]
+# zip() pairs sequences of known equal length here; loop lambdas are consumed in their iteration.
+# dict(k=v) is idiomatic in this repo (C408); connector/souk.py guards older Python versions (UP036).
+ignore = ["B905", "B023", "C408", "UP036"]
+
+[lint.per-file-ignores]
+"host/tests/test_bonus.py" = ["PT011"]
+"host/tests/test_dining.py" = ["PT011"]

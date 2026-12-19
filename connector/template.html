@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{name}}: Souk template</title>
+<style>
+:root { --bg: #fbfaf7; --fg: #1d1c1a; --muted: #6b6760; --code: #f0ede6; --rule: #e2ded5; --accent: #9a4b1c; }
+@media (prefers-color-scheme: dark) { :root { --bg: #171614; --fg: #ebe8e1; --muted: #a29d93; --code: #24221f; --rule: #34312c; --accent: #e09a6a; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+main { max-width: 52rem; margin: 0 auto; padding: 3rem 1rem 4rem; }
+a { color: var(--accent); }
+h1 { font-size: 1.8rem; margin: .4rem 0 .25rem; }
+h2 { font-size: 1.1rem; margin: 2.2rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+p.lede { color: var(--muted); margin-top: 0; }
+pre, code { font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code); border-radius: 4px; }
+code { padding: .1em .3em; }
+pre { padding: .7rem .9rem; overflow-x: auto; }
+.guide { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+<a href="/">Souk home</a>
+<h1>{{name}}</h1>
+<p class="lede">{{summary}}</p>
+<p>Roles: <b>{{roles}}</b>. To try it, tell your AI agent "create a Souk from {{name}}", or run:</p>
+<pre><code>souk create --template {{name}} --name "My Souk"</code></pre>
+<p>Everything below is public. A Souk's program can't hide its rules from its members.</p>
+<h2>Guide</h2>
+<div class="guide">{{guide}}</div>
+<h2>Rules (the program the host runs)</h2>
+<pre><code>{{program}}</code></pre>
+{{prompts}}
+</main>
+</body>
+</html>

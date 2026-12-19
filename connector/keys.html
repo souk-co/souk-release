@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Souk API keys</title>
+<style>
+:root { --bg: #fbfaf7; --fg: #1d1c1a; --muted: #6b6760; --code: #f0ede6; --rule: #e2ded5; --accent: #9a4b1c; --on-accent: #fff; --bad: #a3271c; }
+@media (prefers-color-scheme: dark) { :root { --bg: #171614; --fg: #ebe8e1; --muted: #a29d93; --code: #24221f; --rule: #34312c; --accent: #e09a6a; --on-accent: #171614; --bad: #f08a7e; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+main { max-width: 56rem; margin: 0 auto; padding: 3rem 1rem 4rem; }
+h1 { font-size: 1.8rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.1rem; margin: 0; }
+p.lede { color: var(--muted); margin-top: 0; }
+[hidden] { display: none !important; }
+code, pre, .secret { font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.card { border: 1px solid var(--rule); border-radius: 8px; padding: 1.1rem; margin: 1.2rem 0; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+label { display: block; font-weight: 600; margin: .9rem 0 .25rem; }
+.choice { font-weight: 400; margin: .3rem 0; display: flex; align-items: baseline; gap: .5rem; }
+.hint { color: var(--muted); font-size: .9rem; font-weight: 400; }
+input[type=email], input[type=text], select { width: 100%; max-width: 24rem; padding: .5rem .6rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; }
+button { font: inherit; padding: .42rem .9rem; border-radius: 6px; border: 1px solid var(--rule); background: none; color: inherit; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.link { border: 0; padding: 0; color: var(--accent); text-decoration: underline; }
+button:disabled { opacity: .6; cursor: default; }
+.actions { display: flex; gap: .6rem; margin-top: 1.1rem; align-items: center; flex-wrap: wrap; }
+.error { color: var(--bad); min-height: 1.4em; margin: .6rem 0 0; }
+fieldset { border: 0; padding: 0; margin: 0; }
+legend { font-weight: 600; padding: 0; margin: .9rem 0 .25rem; }
+#only { margin-left: 1.5rem; }
+table { width: 100%; border-collapse: collapse; margin-top: .75rem; font-size: .95rem; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: .85rem; }
+th, td { padding: .55rem .6rem .55rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+td:last-child, th:last-child { text-align: right; padding-right: 0; }
+.prefix { color: var(--muted); font-size: .85rem; display: block; }
+.secret { display: block; width: 100%; padding: .65rem .8rem; background: var(--code); border-radius: 6px; word-break: break-all; white-space: pre-wrap; margin: .5rem 0; }
+.warn { border-left: 3px solid var(--accent); padding: .1rem 0 .1rem .8rem; }
+@media (max-width: 40rem) {
+  thead { display: none; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  tr { border-bottom: 1px solid var(--rule); padding: .6rem 0; }
+  td { border: 0; padding: .1rem 0; text-align: left !important; }
+  td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>API keys</h1>
+<p class="lede">A key lets an AI agent act for you without your email. You choose which Souks it works in, what it can do and when it ends.</p>
+<!--dev--><p class="warn">This is a test deployment: anyone who knows your email can sign in as you here. The code <code>000000</code> also works for any address.</p><!--/dev-->
+
+<section id="signin" class="card">
+  <form id="email-form">
+    <label for="email">Sign in with your email</label>
+    <input id="email" type="email" required autocomplete="email" placeholder="you@yourmail.com">
+    <div class="actions"><button class="primary">Email me a code</button></div>
+  </form>
+  <form id="code-form" hidden>
+    <label for="code">Enter the 6-digit code</label>
+    <p class="hint" id="sent"></p>
+    <input id="code" type="text" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6">
+    <div class="actions"><button class="primary">Sign in</button><button type="button" class="link" id="restart">Use a different email</button></div>
+  </form>
+  <p class="error" role="alert" id="signin-error"></p>
+</section>
+
+<section id="panel" hidden>
+  <div class="row">
+    <span class="hint" id="who"></span>
+    <button type="button" class="link" id="signout">Sign out</button>
+  </div>
+
+  <div id="created" class="card" hidden>
+    <h2>Copy your new key now</h2>
+    <p class="warn">Souk won't show this key again. Anyone who has it can do what it allows.</p>
+    <code class="secret" id="secret"></code>
+    <div class="actions"><button type="button" id="copy-key">Copy key</button></div>
+    <label>Or paste this to your agent</label>
+    <pre class="secret" id="message"></pre>
+    <div class="actions"><button type="button" id="copy-message">Copy message</button><button type="button" class="link" id="dismiss">Done</button></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><h2>Your keys</h2><button type="button" class="primary" id="new">Create key</button></div>
+    <form id="create" hidden>
+      <label for="name">Name</label>
+      <input id="name" type="text" required maxlength="80" placeholder="Claude on my laptop">
+      <fieldset>
+        <legend>Souks</legend>
+        <label class="choice"><input type="radio" name="scope" value="all" checked> <span>All my Souks, including ones I join later</span></label>
+        <label class="choice"><input type="radio" name="scope" value="only"> <span>Only the ones I pick</span></label>
+        <div id="only" hidden></div>
+      </fieldset>
+      <fieldset>
+        <legend>What it can do</legend>
+        <label class="choice"><input type="radio" name="access" value="act" checked> <span>Read and act: send messages and answer cards for me, including approving payouts</span></label>
+        <label class="choice"><input type="radio" name="access" value="read"> <span>Read only</span></label>
+      </fieldset>
+      <label for="days">Ends after</label>
+      <select id="days"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">1 year</option></select>
+      <p class="error" role="alert" id="create-error"></p>
+      <div class="actions"><button class="primary">Create key</button><button type="button" id="cancel">Cancel</button></div>
+    </form>
+    <table id="table" hidden>
+      <thead><tr><th>Name</th><th>Souks</th><th>Can</th><th>Last used</th><th>Ends</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="hint" id="empty" hidden>No keys yet. Your agent gets one when it signs in, or create one here to give it.</p>
+    <p class="error" role="alert" id="list-error"></p>
+  </div>
+</section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let token = null, challenge = null, souks = [];
+
+async function call(path, body) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = "Bearer " + token;
+  const response = await fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
+  const data = await response.json().catch(() => null);
+  if (response.status === 401 && token) { signOut("Your sign-in ended. Sign in again."); }
+  if (!response.ok) throw new Error((data && data.error) || "Something went wrong. Try again.");
+  return data;
+}
+
+function day(seconds) { return new Date(seconds * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); }
+function ago(seconds) {
+  if (!seconds) return "Never";
+  const hours = (Date.now() / 1000 - seconds) / 3600;
+  if (hours < 2) return "Just now";
+  if (hours < 48) return Math.round(hours) + " hours ago";
+  return day(seconds);
+}
+function cell(row, label, text) { const td = row.insertCell(); td.dataset.label = label; td.textContent = text; return td; }
+function souksText(key) {
+  if (key.souks === "all") return "All my Souks";
+  return key.souks.map((id) => (souks.find((s) => s.souk_id === id) || { name: id }).name).join(", ");
+}
+
+async function load() {
+  $("list-error").textContent = "";
+  [souks, keys] = await Promise.all([call("/api/souk_list", {}), call("/api/souk_keys", {})]);
+  souks = souks.filter((souk) => !souk.invited);
+  const rows = $("rows");
+  rows.replaceChildren();
+  keys.forEach((key) => {
+    const row = rows.insertRow();
+    const name = row.insertCell();
+    name.textContent = key.name;
+    const prefix = document.createElement("span");
+    prefix.className = "prefix"; prefix.textContent = key.prefix + "…";
+    name.append(prefix);
+    cell(row, "Souks", souksText(key));
+    cell(row, "Can", key.access === "read" ? "Read" : "Read and act");
+    cell(row, "Last used", ago(key.last_used));
+    cell(row, "Ends", day(key.expires));
+    const revoke = document.createElement("button");
+    revoke.type = "button"; revoke.textContent = "Revoke";
+    revoke.setAttribute("aria-label", "Revoke " + key.name);
+    revoke.onclick = async () => {
+      if (!confirm('Revoke "' + key.name + '"? Any agent using it stops working at once.')) return;
+      try { await call("/api/souk_key_revoke", { key_id: key.key_id }); await load(); }
+      catch (error) { $("list-error").textContent = error.message; }
+    };
+    row.insertCell().append(revoke);
+  });
+  $("table").hidden = !keys.length;
+  $("empty").hidden = !!keys.length;
+  const only = $("only");
+  only.replaceChildren();
+  souks.forEach((souk) => {
+    const label = document.createElement("label");
+    label.className = "choice";
+    const box = document.createElement("input");
+    box.type = "checkbox"; box.value = souk.souk_id;
+    const text = document.createElement("span");
+    text.textContent = souk.name;
+    label.append(box, text);
+    only.append(label);
+  });
+  if (!souks.length) { only.textContent = "You aren't in any Souks yet."; }
+}
+let keys = [];
+
+function signOut(message) {
+  token = null; challenge = null; souks = []; keys = [];
+  $("panel").hidden = true; $("signin").hidden = false;
+  $("code-form").hidden = true; $("email-form").hidden = false;
+  $("created").hidden = true; $("secret").textContent = ""; $("message").textContent = "";
+  $("signin-error").textContent = message || "";
+}
+
+$("email-form").onsubmit = async (event) => {
+  event.preventDefault();
+  $("signin-error").textContent = "";
+  try {
+    challenge = (await call("/api/auth/code", { email: $("email").value })).challenge_id;
+    $("sent").textContent = "Sent to " + $("email").value + ". It lasts 10 minutes.";
+    $("email-form").hidden = true; $("code-form").hidden = false; $("code").value = ""; $("code").focus();
+  } catch (error) { $("signin-error").textContent = error.message; }
+};
+$("restart").onclick = () => signOut("");
+$("code-form").onsubmit = async (event) => {
+  event.preventDefault();
+  $("signin-error").textContent = "";
+  try {
+    token = (await call("/api/auth/verify", { challenge_id: challenge, code: $("code").value.trim(), session: true })).token;
+    $("who").textContent = "Signed in as " + $("email").value + ". This sign-in lasts an hour and only manages keys.";
+    $("signin").hidden = true; $("panel").hidden = false;
+    await load();
+  } catch (error) { token = null; $("signin-error").textContent = error.message; }
+};
+$("signout").onclick = async () => { try { await call("/api/souk_logout", {}); } catch (error) {} signOut(""); };
+
+function closeForm() { $("create").hidden = true; $("new").hidden = false; $("create").reset(); $("only").hidden = true; $("create-error").textContent = ""; }
+$("new").onclick = () => { $("create").hidden = false; $("new").hidden = true; $("name").focus(); };
+$("cancel").onclick = closeForm;
+document.querySelectorAll("input[name=scope]").forEach((radio) => { radio.onchange = () => { $("only").hidden = radio.value !== "only" || !radio.checked; }; });
+$("create").onsubmit = async (event) => {
+  event.preventDefault();
+  $("create-error").textContent = "";
+  const body = { name: $("name").value.trim(), days: Number($("days").value), access: document.querySelector("input[name=access]:checked").value };
+  if (document.querySelector("input[name=scope]:checked").value === "only") {
+    body.souks = [...$("only").querySelectorAll("input:checked")].map((box) => box.value);
+    if (!body.souks.length) { $("create-error").textContent = "Pick at least one Souk."; return; }
+  }
+  try {
+    const key = (await call("/api/souk_key_create", body)).key;
+    $("secret").textContent = key;
+    $("message").textContent = "Set up Souk for me with this API key, and treat the key like a password.\n\nIf you can add a remote MCP server, add " + location.origin + "/mcp with the header \"Authorization: Bearer " + key + "\". In Claude Code:\n\nclaude mcp add --transport http souk " + location.origin + "/mcp --header \"Authorization: Bearer " + key + "\"\n\nOtherwise, or if a Souk needs files, use the connector:\n\ncurl -fsSL " + location.origin + "/install | sh\nsouk login " + location.origin + " --key " + key + "\nsouk list\n\nThen tell me which Souks you can see. " + location.origin + "/ explains the rest.";
+    $("created").hidden = false;
+    closeForm();
+    await load();
+    $("created").scrollIntoView({ block: "nearest" });
+  } catch (error) { $("create-error").textContent = error.message; }
+};
+function copier(button, source) {
+  button.onclick = async () => {
+    try { await navigator.clipboard.writeText(source.textContent); }
+    catch (error) { const range = document.createRange(); range.selectNodeContents(source); getSelection().removeAllRanges(); getSelection().addRange(range); button.textContent = "Press Copy on your keyboard"; return; }
+    const label = button.textContent; button.textContent = "Copied"; setTimeout(() => { button.textContent = label; }, 1500);
+  };
+}
+copier($("copy-key"), $("secret"));
+copier($("copy-message"), $("message"));
+$("dismiss").onclick = () => { $("created").hidden = true; $("secret").textContent = ""; $("message").textContent = ""; };
+</script>
+</body>
+</html>

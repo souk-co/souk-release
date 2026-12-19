@@ -1,0 +1,2 @@
+# Program bundles commit exact bytes, including final blank lines.
+templates/** -text whitespace=-blank-at-eof

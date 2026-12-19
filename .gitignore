@@ -1,0 +1,14 @@
+.DS_Store
+tmp/
+__pycache__/
+*.py[cod]
+.coverage*
+.pytest_cache/
+.ruff_cache/
+.env*
+!.env.example
+.venv/
+*.db
+*.db-shm
+*.db-wal
+*.egg-info/

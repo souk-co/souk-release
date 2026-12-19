@@ -1,0 +1,59 @@
+x-confined: &confined
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,mode=1777
+
+services:
+  souk-host:
+    <<: *confined
+    image: ${SOUK_HOST_IMAGE:?Supply the built image tag}
+    restart: unless-stopped
+    ports: ['127.0.0.1:8769:8769']
+    volumes: [souk-data:/var/lib/souk]
+    environment:
+      SOUK_RUNTIME: slim
+      SOUK_TEMPLATES_DIR: ${SOUK_TEMPLATES_DIR:-}
+      SOUK_EVAL_CLOCK_TOKEN: ${SOUK_EVAL_CLOCK_TOKEN:-}
+      SOUK_DATA: /var/lib/souk
+      SOUK_TRACE_DIR: ${SOUK_TRACE_DIR:-}
+      SOUK_TRACE_SINK:
+      SOUK_BIND: 0.0.0.0:8769
+      SOUK_ENV: ${SOUK_ENV:-prod}
+      SOUK_TEST_SIGNIN_CODE:
+      SOUK_MAIL:
+      SOUK_MAIL_DIRECTORY: ${SOUK_MAIL_DIRECTORY:-/var/lib/souk/mail}
+      SES_REGION:
+      SES_SMTP_USERNAME:
+      SES_SMTP_PASSWORD:
+      SES_FROM:
+      SOUK_SESSION_KEY:
+      SOUK_TEST_CHAIN_RPC:
+      PROVIDER_API_KEY:
+      PROVIDER_KEY:
+      PROVIDER_MODEL:
+      SOUK_PROVIDER:
+      PROVIDER_CREDENTIAL_ENCRYPTION_KEY:
+      PROVIDER_CREDENTIAL_KEY_ID: souk-preview
+      ATTACHMENT_BUCKET:
+      ARTIFACT_BUCKET:
+      OPERATION_BUCKET:
+      OPERATION_OBJECT_STORE_ENDPOINT:
+      OPERATION_OBJECT_STORE_ACCESS_KEY_ID:
+      OPERATION_OBJECT_STORE_SECRET_ACCESS_KEY:
+      OPERATION_OBJECT_STORE_REGION:
+      MODEL_PROGRESS_TIMEOUT_SECONDS: '180'
+      MODEL_CALL_MAX_SECONDS: '600'
+      SANDBOX_COMMAND_TIMEOUT_SECONDS: '900'
+
+  anvil:
+    <<: *confined
+    profiles: [chain]
+    image: ghcr.io/foundry-rs/foundry@sha256:2dbf3d0fc58593ad9d01ef57677f93f83f4987acd295d17f303448d82e3a3ae7
+    entrypoint: [anvil]
+    command: [--host, 0.0.0.0, --chain-id, '31337', --silent]
+
+volumes:
+  souk-data:

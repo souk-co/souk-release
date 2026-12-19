@@ -1,0 +1,2051 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Souk Explorer</title>
+<style>
+:root {
+  --ground: #f7f6f3;
+  --panel: #fdfcfa;
+  --code: #efece6;
+  --ink: #1d1c1a;
+  --dim: #625f58;
+  --faint: #96928a;
+  --line: #e3dfd7;
+  --accent: #9a4b1c;
+  --accent-soft: #f7ede6;
+  --accent-line: #e6c6b1;
+  --ok: #245c43;
+  --ok-bg: #eef6f2;
+  --ok-line: #b7d7c8;
+  --warn: #8a5410;
+  --warn-bg: #fbf4e8;
+  --warn-line: #e6cfab;
+  --err: #8f251b;
+  --err-bg: #faeeec;
+  --err-line: #e4beb9;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #141311;
+    --panel: #1b1a17;
+    --code: #201e1b;
+    --ink: #ece9e2;
+    --dim: #a7a299;
+    --faint: #78746c;
+    --line: #2d2b27;
+    --accent: #dc8c5b;
+    --accent-soft: #291e17;
+    --accent-line: #543726;
+    --ok: #8ad6b1;
+    --ok-bg: #172720;
+    --ok-line: #2c5945;
+    --warn: #e5b567;
+    --warn-bg: #261e12;
+    --warn-line: #543e1b;
+    --err: #e88c82;
+    --err-bg: #291614;
+    --err-line: #5e2924;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #141311;
+  --panel: #1b1a17;
+  --code: #201e1b;
+  --ink: #ece9e2;
+  --dim: #a7a299;
+  --faint: #78746c;
+  --line: #2d2b27;
+  --accent: #dc8c5b;
+  --accent-soft: #291e17;
+  --accent-line: #543726;
+  --ok: #8ad6b1;
+  --ok-bg: #172720;
+  --ok-line: #2c5945;
+  --warn: #e5b567;
+  --warn-bg: #261e12;
+  --warn-line: #543e1b;
+  --err: #e88c82;
+  --err-bg: #291614;
+  --err-line: #5e2924;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.mono {
+  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.label-mono {
+  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.wrap { max-width: 1020px; margin: 0 auto; padding: 0 20px; }
+header.topbar {
+  position: sticky; top: 0; z-index: 30;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-row {
+  min-height: 54px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 0;
+}
+.brand-group { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+.brand-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink);
+  font-weight: 600; font-size: 15.5px; letter-spacing: -0.025em; flex-shrink: 0;
+}
+.dot { width: 7px; height: 7px; border-radius: 99px; display: inline-block; flex-shrink: 0; }
+.search-wrap { position: relative; flex: 1; max-width: 390px; min-width: 0; }
+.search-input {
+  width: 100%; padding: 6px 10px 6px 30px;
+  border-radius: 6px; border: 1px solid var(--line);
+  background: var(--code); color: var(--ink); font: inherit; font-size: 13px; outline: none;
+}
+.search-input:focus { border-color: var(--accent); }
+.search-icon {
+  position: absolute; left: 9px; top: 50%; transform: translateY(-50%);
+  color: var(--faint); pointer-events: none;
+}
+.search-drop {
+  position: absolute; left: 0; right: 0; margin-top: 6px; z-index: 40;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
+  padding: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
+}
+.nav-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.panel {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+}
+.code-box {
+  background: var(--code); border: 1px solid var(--line); border-radius: 8px;
+}
+.hairline-t { border-top: 1px solid var(--line); }
+.hairline-b { border-bottom: 1px solid var(--line); }
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--dim);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px; line-height: 1.4; white-space: nowrap;
+}
+.pill-ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-line); }
+.pill-warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-line); }
+.pill-err { color: var(--err); background: var(--err-bg); border-color: var(--err-line); }
+.pill-accent { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-line); }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--ink);
+  font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
+}
+.btn:hover { background: var(--code); border-color: var(--faint); }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn-primary { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.btn-primary:hover { opacity: 0.9; background: var(--ink); color: var(--ground); }
+.btn-sm { padding: 3px 9px; font-size: 12px; }
+.btn-link { background: none; border: 0; padding: 0; color: var(--dim); cursor: pointer; font: inherit; font-size: 12.5px; }
+.btn-link:hover { color: var(--ink); text-decoration: underline; }
+.tabs { display: flex; align-items: center; gap: 22px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tab-btn {
+  position: relative; padding: 10px 2px; background: none; border: 0; cursor: pointer;
+  color: var(--dim); font: inherit; font-size: 13.5px; font-weight: 500; white-space: nowrap;
+}
+.tab-btn:hover, .tab-btn.active { color: var(--ink); }
+.tab-btn.active::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent);
+}
+.seg-wrap { display: inline-flex; padding: 3px; gap: 3px; border-radius: 7px; background: var(--code); border: 1px solid var(--line); flex-wrap: wrap; }
+.seg-btn {
+  padding: 4px 10px; border-radius: 5px; border: 1px solid transparent; background: transparent;
+  color: var(--dim); cursor: pointer; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: nowrap;
+}
+.seg-btn.active { background: var(--panel); border-color: var(--line); color: var(--ink); font-weight: 500; }
+.field {
+  width: 100%; min-width: 0; padding: 7px 10px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  font: inherit; font-size: 13px; outline: none;
+}
+.field:focus { border-color: var(--accent); }
+.field::placeholder { color: var(--faint); }
+main { padding: 26px 0 64px; }
+h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.025em; margin: 0; }
+h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.015em; margin: 0; }
+.stack-lg > * + * { margin-top: 22px; }
+.stack-md > * + * { margin-top: 14px; }
+.stack-sm > * + * { margin-top: 8px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.row-start { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.row-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.grid-interact { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+.grid-invite { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.room-row { padding: 15px 18px; cursor: pointer; transition: background 110ms ease; }
+.room-row:hover { background: var(--code); }
+.room-row + .room-row { border-top: 1px solid var(--line); }
+pre.code {
+  margin: 0; padding: 14px 16px; overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, monospace;
+  font-size: 12.5px; line-height: 1.62; background: var(--panel);
+}
+.code-line { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; }
+.code-ln { color: var(--faint); text-align: right; user-select: none; }
+.diff-add { background: var(--ok-bg); color: var(--ok); padding: 0 6px; }
+.diff-del { background: var(--err-bg); color: var(--err); padding: 0 6px; }
+.diff-ctx { padding: 0 6px; color: var(--dim); }
+.drawer { padding: 14px 0 16px; border-top: 1px solid var(--line); }
+.banner-warn {
+  border-left: 3px solid var(--accent); padding: 6px 12px;
+  background: var(--accent-soft); border-radius: 0 6px 6px 0; font-size: 13px; color: var(--dim);
+}
+.error-text { color: var(--err); font-size: 12.5px; margin: 6px 0 0; }
+.muted { color: var(--dim); }
+.faint { color: var(--faint); }
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.4);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-card { width: 100%; max-width: 420px; padding: 22px; }
+.toast {
+  position: fixed; right: 20px; bottom: 20px; z-index: 60;
+  padding: 8px 14px; border-radius: 8px;
+  background: var(--ink); color: var(--ground);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px;
+}
+.table-clean { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table-clean td, .table-clean th { padding: 10px 14px; text-align: left; vertical-align: top; }
+.table-clean tr + tr td { border-top: 1px solid var(--line); }
+.pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .grid-3, .grid-2, .grid-4, .grid-interact { grid-template-columns: minmax(0, 1fr); }
+  .hide-sm { display: none !important; }
+}
+@media (max-width: 520px) {
+  .grid-invite { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="topbar-row">
+      <div class="brand-group">
+        <button id="brand-home" class="brand-btn" type="button">
+          <span class="dot" style="background: var(--accent);"></span>
+          <span>souk</span>
+          <span class="mono hide-sm" style="font-size: 12px; font-weight: 400; color: var(--faint);">explorer</span>
+        </button>
+
+        <div class="search-wrap">
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M10.7 10.7L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <input id="global-search" class="search-input" type="text" placeholder="Search room, paste ID or invite link…">
+          <div id="search-drop" class="search-drop" hidden></div>
+        </div>
+      </div>
+
+      <div class="nav-right">
+        <button id="attest-btn" class="pill" type="button" style="cursor: pointer;">
+          <span id="attest-dot" class="dot" style="background: var(--faint);"></span>
+          <span id="attest-label">Checking…</span>
+        </button>
+        <button id="auth-btn" class="btn btn-sm" type="button">Sign in</button>
+        <a href="https://github.com/souk-co/souk-release" target="_blank" rel="noopener" class="btn btn-sm mono" style="text-decoration: none;">GitHub</a>
+        <button id="theme-btn" class="btn btn-sm mono" type="button">Dark</button>
+      </div>
+    </div>
+
+    <div id="attest-drawer" class="drawer" hidden>
+      <div class="row-between" style="margin-bottom: 10px;">
+        <div style="font-size: 13px; font-weight: 500;">
+          Host Attestation · <span class="mono muted">{{origin}}</span>
+        </div>
+        <button class="btn btn-sm mono" type="button" data-copy="souk attest {{origin}}">Copy souk attest</button>
+      </div>
+      <div id="attest-details" class="grid-4"></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!--dev-->
+  <div class="banner-warn" style="margin-bottom: 18px;">
+    Test deployment: use made-up data only. The code <span class="mono">000000</span> works for any email address.
+  </div>
+  <!--/dev-->
+  <div id="app"></div>
+</main>
+
+<!-- SIGN-IN MODAL -->
+<div id="auth-modal" class="modal-backdrop" hidden>
+  <div class="panel modal-card stack-md">
+    <div class="row-between">
+      <div>
+        <div class="label-mono">Souk Explorer</div>
+        <h2 style="margin-top: 2px;">Sign in</h2>
+      </div>
+      <button id="auth-close" class="btn btn-sm" type="button">Close</button>
+    </div>
+
+    <div class="seg-wrap">
+      <button id="auth-mode-email" class="seg-btn active" type="button">Email code</button>
+      <button id="auth-mode-key" class="seg-btn" type="button">API key</button>
+    </div>
+
+    <div id="auth-email-pane" class="stack-sm">
+      <form id="email-form" class="stack-sm">
+        <label class="label-mono" for="auth-email">Email address</label>
+        <input id="auth-email" class="field" type="email" required placeholder="you@yourmail.com" autocomplete="email">
+        <div class="row-between" style="padding-top: 4px;">
+          <span class="faint" style="font-size: 12px;">6-digit login code</span>
+          <button class="btn btn-primary" type="submit">Send code</button>
+        </div>
+      </form>
+      <form id="code-form" class="stack-sm" hidden>
+        <div id="code-sent" class="muted" style="font-size: 12.5px;"></div>
+        <label class="label-mono" for="auth-code">6-digit code</label>
+        <input id="auth-code" class="field mono" type="text" required inputmode="numeric" maxlength="6" placeholder="123456">
+        <div class="row-between" style="padding-top: 4px;">
+          <button id="code-restart" class="btn-link" type="button">Different email</button>
+          <button class="btn btn-primary" type="submit">Verify &amp; Sign in</button>
+        </div>
+      </form>
+    </div>
+
+    <form id="key-form" class="stack-sm" hidden>
+      <label class="label-mono" for="auth-key">Souk API key</label>
+      <input id="auth-key" class="field mono" type="password" required placeholder="Paste key from /keys">
+      <div class="row-between" style="padding-top: 4px;">
+        <a href="/keys" style="font-size: 12px;">Manage keys →</a>
+        <button class="btn btn-primary" type="submit">Use key</button>
+      </div>
+    </form>
+
+    <div id="auth-err" class="error-text"></div>
+    <div class="faint hairline-t" style="padding-top: 10px; font-size: 12px;">
+      Token stays in this browser tab's <span class="mono">sessionStorage</span> only and clears when you close the tab.
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+const ORIGIN = location.origin;
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  token: sessionStorage.getItem("souk_explorer_token") || null,
+  tokenKind: sessionStorage.getItem("souk_explorer_token_kind") || "email",
+  whoami: null,
+  health: null,
+  sealing: null,
+  listed: [],
+  templates: [],
+  mySouks: [],
+  invitations: [],
+  view: "home", // "home" | "room" | "invite"
+  roomId: null,
+  roomTab: "rules", // "rules" | "activity" | "interact" | "governance"
+  roomLoading: false,
+  roomError: "",
+  program: null,
+  programAttestation: null,
+  inbox: [],
+  inviteLinks: [],
+  activeThreadId: null,
+  threadRows: [],
+  activityFilter: "all",
+  selectedFile: null,
+  showGuide: false,
+  selectedActionIdx: 0,
+  actionInputs: {},
+  showInviteForm: false,
+  showInviteCli: false,
+  invRole: "",
+  invDays: "7",
+  invUses: "1",
+  lastMinted: null,
+  inviteLink: "",
+  invitePreview: null,
+  inviteError: "",
+  authChallenge: null,
+  authEmail: "",
+};
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.hidden = true; }, 2200);
+}
+
+function copyText(text, label = "Copied") {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => toast(label)).catch(() => fallbackCopy(text, label));
+  } else {
+    fallbackCopy(text, label);
+  }
+}
+
+function fallbackCopy(text, label) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); toast(label); } catch (_) {}
+  document.body.removeChild(ta);
+}
+
+function shortId(id) {
+  if (!id || id.length <= 16) return id || "";
+  return id.slice(0, 8) + "…" + id.slice(-5);
+}
+
+function fmtTime(ts) {
+  if (!ts) return "—";
+  const d = new Date(ts * 1000);
+  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function fmtNotice(sec) {
+  if (!sec) return "0s (immediate)";
+  if (sec % 86400 === 0) return (sec / 86400) + "d (" + sec + "s)";
+  if (sec % 3600 === 0) return (sec / 3600) + "h (" + sec + "s)";
+  return sec + "s";
+}
+
+function codeLines(src) {
+  return String(src || "").split("\n").map((line, i) =>
+    `<div class="code-line"><span class="code-ln">${i + 1}</span><span>${esc(line) || "&nbsp;"}</span></div>`
+  ).join("");
+}
+
+function simpleLineDiff(oldText, newText) {
+  const a = String(oldText || "").split("\n");
+  const b = String(newText || "").split("\n");
+  const out = [];
+  const max = Math.max(a.length, b.length);
+  for (let i = 0; i < max; i++) {
+    if (a[i] === b[i]) {
+      if (a[i] !== undefined) out.push({ t: "ctx", s: "  " + a[i] });
+    } else {
+      if (a[i] !== undefined) out.push({ t: "del", s: "- " + a[i] });
+      if (b[i] !== undefined) out.push({ t: "add", s: "+ " + b[i] });
+    }
+  }
+  return out;
+}
+
+// =========================================================================
+// GENERIC AST/REGEX INSPECTOR FOR ANY souk.py (Zero template hardcoding!)
+// =========================================================================
+function inspectSource(src) {
+  const s = String(src || "");
+  const extractTuple = (name) => {
+    const m = s.match(new RegExp("^" + name + "\\s*=\\s*\\(([^)]*)\\)", "m"));
+    if (!m) return [];
+    return [...m[1].matchAll(/["']([^"']+)["']/g)].map((x) => x[1]);
+  };
+  const roles = extractTuple("ROLES");
+  const creatorRoles = extractTuple("CREATOR_ROLES");
+  const kits = extractTuple("KITS");
+  const relayPeers = extractTuple("RELAY_PEERS");
+  const ephemeral = /^EPHEMERAL\s*=\s*True\b/m.test(s);
+  const docMatch = s.match(/^\s*"""([\s\S]*?)"""/);
+  const docstring = docMatch ? docMatch[1].trim().split("\n")[0].trim() : "";
+
+  // Extract declared @app.on_message(kind=..., role=..., schema={...}) generically
+  const actions = [];
+  const msgRe = /@[\w.]*on_message\s*\(([\s\S]*?)\)\s*\ndef\s+(\w+)/g;
+  let mm;
+  while ((mm = msgRe.exec(s)) !== null) {
+    const argsStr = mm[1];
+    const kindM = argsStr.match(/kind\s*=\s*["']([^"']+)["']/);
+    if (!kindM) continue;
+    const roleM = argsStr.match(/role\s*=\s*["']([^"']+)["']/);
+    const schemaM = argsStr.match(/schema\s*=\s*\{([\s\S]*?)\}/);
+    const fields = [];
+    if (schemaM) {
+      const fRe = /["']([^"']+)["']\s*:\s*([^,\n}]+)/g;
+      let fm;
+      while ((fm = fRe.exec(schemaM[1])) !== null) {
+        const fname = fm[1];
+        const ftype = fm[2].trim();
+        const isBool = /\bbool\b/.test(ftype);
+        const isInt = /\bint\b/.test(ftype);
+        const optional = /\bNone\b/.test(ftype) || /""/.test(ftype);
+        fields.push({ name: fname, isBool, isInt, optional, rawType: ftype });
+      }
+    }
+    actions.push({ kind: kindM[1], role: roleM ? roleM[1] : "member", fields, fn: mm[2] });
+  }
+  return { roles, creatorRoles, kits, relayPeers, ephemeral, docstring, actions };
+}
+
+// =========================================================================
+// HTTP CLIENT
+// =========================================================================
+async function apiGet(path) {
+  const r = await fetch(path, { method: "GET" });
+  const data = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((data && data.error) || ("HTTP " + r.status));
+  return data;
+}
+
+async function apiPost(path, body = {}, requireAuth = true) {
+  const headers = { "Content-Type": "application/json" };
+  if (state.token) headers.Authorization = "Bearer " + state.token;
+  const r = await fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => null);
+  if (r.status === 401 && requireAuth && state.token) {
+    clearSession();
+    toast("Session ended — please sign in again");
+  }
+  if (!r.ok) throw new Error((data && data.error) || ("HTTP " + r.status));
+  return data;
+}
+
+function saveSession(token, kind) {
+  state.token = token;
+  state.tokenKind = kind || "email";
+  sessionStorage.setItem("souk_explorer_token", token);
+  sessionStorage.setItem("souk_explorer_token_kind", state.tokenKind);
+}
+
+function clearSession() {
+  state.token = null;
+  state.whoami = null;
+  state.mySouks = [];
+  state.invitations = [];
+  sessionStorage.removeItem("souk_explorer_token");
+  sessionStorage.removeItem("souk_explorer_token_kind");
+}
+
+// =========================================================================
+// DATA LOADERS
+// =========================================================================
+async function loadHostStatus() {
+  const [health, sealing, listed] = await Promise.allSettled([
+    apiGet("/api/health"),
+    apiGet("/api/sealing"),
+    apiGet("/api/explorer/listed"),
+  ]);
+  state.health = health.status === "fulfilled" ? health.value : null;
+  state.sealing = sealing.status === "fulfilled" ? sealing.value : null;
+  if (listed.status === "fulfilled" && listed.value) {
+    state.listed = listed.value.listed || [];
+    state.templates = listed.value.templates || [];
+  }
+  renderAttestationBar();
+}
+
+async function loadAccount() {
+  if (!state.token) {
+    state.whoami = null;
+    state.mySouks = [];
+    state.invitations = [];
+    renderAuthButton();
+    return;
+  }
+  try {
+    const [who, list] = await Promise.all([
+      apiPost("/api/souk_whoami", {}),
+      apiPost("/api/souk_list", {}),
+    ]);
+    state.whoami = who;
+    state.mySouks = (list || []).filter((x) => !x.invited);
+    state.invitations = (list || []).filter((x) => x.invited);
+  } catch (_) {
+    clearSession();
+  }
+  renderAuthButton();
+}
+
+async function loadRoom(soukId) {
+  state.roomId = soukId;
+  state.roomLoading = true;
+  state.roomError = "";
+  state.program = null;
+  state.programAttestation = null;
+  state.inbox = [];
+  state.inviteLinks = [];
+  state.activeThreadId = null;
+  state.threadRows = [];
+  state.selectedFile = null;
+  state.selectedActionIdx = 0;
+  state.lastMinted = null;
+  render();
+
+  const attReq = apiGet("/api/program-attestation?souk_id=" + encodeURIComponent(soukId)).catch(() => null);
+  if (!state.token) {
+    state.programAttestation = await attReq;
+    state.roomLoading = false;
+    render();
+    return;
+  }
+
+  try {
+    const isMember = state.mySouks.some((s) => s.souk_id === soukId);
+    const [att, prog, inbox, links] = await Promise.all([
+      attReq,
+      apiPost("/api/souk_program", { souk_id: soukId }),
+      isMember ? apiPost("/api/souk_inbox", { souk_id: soukId }).catch(() => []) : Promise.resolve([]),
+      isMember ? apiPost("/api/souk_invite_links", { souk_id: soukId }).catch(() => []) : Promise.resolve([]),
+    ]);
+    state.programAttestation = att;
+    state.program = prog;
+    state.inbox = Array.isArray(inbox) ? inbox : (inbox && inbox.rows ? inbox.rows : []);
+    state.inviteLinks = Array.isArray(links) ? links : [];
+  } catch (err) {
+    state.roomError = err.message;
+  } finally {
+    state.roomLoading = false;
+    render();
+  }
+}
+
+async function loadInvitePreview(link) {
+  state.view = "invite";
+  state.inviteLink = link;
+  state.invitePreview = null;
+  state.inviteError = "";
+  render();
+  try {
+    state.invitePreview = await apiPost("/api/auth/invite", { link }, false);
+  } catch (err) {
+    state.inviteError = err.message;
+  }
+  render();
+}
+
+// =========================================================================
+// NAVIGATION
+// =========================================================================
+function navigate(view, roomId = null, push = true) {
+  state.view = view;
+  if (view === "home") {
+    state.roomId = null;
+    if (push) history.pushState({}, "", "/explorer");
+    render();
+  } else if (view === "room" && roomId) {
+    state.roomTab = "rules";
+    if (push) history.pushState({}, "", "/rooms/" + encodeURIComponent(roomId));
+    loadRoom(roomId);
+  }
+}
+
+function syncFromUrl() {
+  const path = location.pathname;
+  const params = new URLSearchParams(location.search);
+  const inv = params.get("invite");
+  if (inv) {
+    loadInvitePreview(inv);
+    return;
+  }
+  const m = path.match(/^\/rooms?\/([^/]+)$/);
+  if (m) {
+    state.view = "room";
+    loadRoom(decodeURIComponent(m[1]));
+    return;
+  }
+  state.view = "home";
+  render();
+}
+
+// =========================================================================
+// HEADER RENDERERS
+// =========================================================================
+function renderAttestationBar() {
+  const btn = $("attest-btn");
+  const dot = $("attest-dot");
+  const label = $("attest-label");
+  const details = $("attest-details");
+
+  const s = state.sealing;
+  const h = state.health;
+  const hasQuote = !!(s && (s.quote || s.tdx_quote || s.public_key));
+  const compose = s && (s.compose_hash || (s.app_compose && s.app_compose.hash) || "");
+  const appId = s && (s.app_id || "");
+
+  btn.className = "pill " + (hasQuote ? "pill-ok" : (h && h.ok ? "pill-warn" : ""));
+  dot.style.background = hasQuote ? "var(--ok)" : (h && h.ok ? "var(--warn)" : "var(--faint)");
+  label.textContent = hasQuote ? "Enclave Verified" : (h && h.ok ? "Local / Unattested" : "Host Status");
+
+  const cards = [
+    {
+      k: "Host Health",
+      v: h && h.ok ? "Healthy · v" + (h.version || "{{version}}") : "Unavailable",
+      sub: h && h.environment ? "env: " + h.environment : ORIGIN,
+      ok: !!(h && h.ok),
+    },
+    {
+      k: "Sealing Key",
+      v: s && s.public_key ? shortId(s.public_key) : "No enclave sealing key",
+      sub: hasQuote ? "Intel TDX bound" : "Dev / non-TDX host",
+      ok: hasQuote,
+    },
+    {
+      k: "Compose Hash",
+      v: compose ? shortId(compose) : "—",
+      sub: appId ? "app " + shortId(appId) : "Check via souk attest",
+      ok: !!compose,
+    },
+    {
+      k: "Local Verification",
+      v: "souk attest",
+      sub: "Verifies Intel PCS + Base allowlist",
+      ok: false,
+    },
+  ];
+  details.innerHTML = cards.map((c) => `
+    <div class="code-box" style="padding: 10px;">
+      <div class="label-mono">${esc(c.k)}</div>
+      <div class="mono" style="font-size: 12.5px; margin-top: 3px; color: ${c.ok ? "var(--ok)" : "var(--ink)"}; overflow: hidden; text-overflow: ellipsis;">${esc(c.v)}</div>
+      <div class="mono faint" style="font-size: 11.5px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis;">${esc(c.sub)}</div>
+    </div>
+  `).join("");
+}
+
+function renderAuthButton() {
+  const btn = $("auth-btn");
+  if (state.token && state.whoami) {
+    const label = state.whoami.person || state.whoami.name || "Signed in";
+    btn.textContent = label.length > 18 ? label.slice(0, 16) + "…" : label;
+  } else if (state.token) {
+    btn.textContent = "Signed in";
+  } else {
+    btn.textContent = "Sign in";
+  }
+}
+
+// =========================================================================
+// VIEW 1: EXPLORER HOME
+// =========================================================================
+function renderHome() {
+  const signedIn = !!state.token;
+  const invitesHtml = state.invitations.length ? `
+    <section class="stack-sm">
+      <div class="label-mono">Pending Invitations (${state.invitations.length})</div>
+      <div class="panel" style="overflow: hidden;">
+        ${state.invitations.map((inv) => `
+          <div class="row-between" style="padding: 13px 18px; border-bottom: 1px solid var(--line);">
+            <div>
+              <div class="row-inline">
+                <span style="font-weight: 600;">${esc(inv.name)}</span>
+                <span class="pill pill-accent">${esc((inv.roles || []).join(", ") || "member")}</span>
+              </div>
+              <div class="mono faint" style="font-size: 12px; margin-top: 2px;">${esc(shortId(inv.souk_id))}</div>
+            </div>
+            <div class="row-inline">
+              <button class="btn btn-sm" type="button" data-open-room="${esc(inv.souk_id)}">Inspect</button>
+              <button class="btn btn-primary btn-sm" type="button" data-accept-souk="${esc(inv.souk_id)}">Accept</button>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </section>
+  ` : "";
+
+  const myRoomsHtml = signedIn ? `
+    <section class="stack-sm">
+      <div class="row-between">
+        <span class="label-mono">My Rooms (${state.mySouks.length})</span>
+        <div class="row-inline">
+          <a href="/keys" style="font-size: 12px;">API keys</a>
+          <span class="faint">·</span>
+          <button id="home-signout" class="btn-link" type="button">${state.tokenKind === "key" ? "Clear key" : "Sign out"}</button>
+        </div>
+      </div>
+      <div class="panel" style="overflow: hidden;">
+        ${state.mySouks.length ? state.mySouks.map((s) => `
+          <div class="room-row" data-open-room="${esc(s.souk_id)}">
+            <div class="row-start">
+              <div class="stack-sm" style="min-width: 0; flex: 1;">
+                <div class="row-inline">
+                  <span style="font-weight: 600; font-size: 15px;">${esc(s.name)}</span>
+                  ${(s.roles || []).map((r) => `<span class="pill pill-accent">${esc(r)}</span>`).join("")}
+                  ${s.template ? `<span class="pill">${esc(s.template)}</span>` : ""}
+                </div>
+                <div class="mono faint" style="font-size: 12px;">id: ${esc(shortId(s.souk_id))}</div>
+              </div>
+              <span class="mono muted" style="font-size: 12px;">Inspect →</span>
+            </div>
+          </div>
+        `).join("") : `
+          <div style="padding: 24px; text-align: center;" class="muted">
+            You aren't in any rooms yet. Browse listed rooms below or paste an invite link in the search bar.
+          </div>
+        `}
+      </div>
+    </section>
+  ` : `
+    <section class="panel" style="padding: 18px 20px;">
+      <div class="row-between">
+        <div>
+          <h2>Sign in to view your private rooms</h2>
+          <div class="muted" style="font-size: 13px; margin-top: 2px;">Inspect your rooms' attested <span class="mono">souk.py</span>, inbox activity, invite links, and governance approvals.</div>
+        </div>
+        <button id="home-signin-btn" class="btn btn-primary" type="button">Sign in</button>
+      </div>
+    </section>
+  `;
+
+  const listedHtml = `
+    <section class="stack-sm">
+      <div class="row-between">
+        <span class="label-mono">Listed Public Rooms (${state.listed.length})</span>
+        <span class="mono faint" style="font-size: 12px;">Sorted by recent activity</span>
+      </div>
+      <div class="panel" style="overflow: hidden;">
+        ${state.listed.length ? state.listed.map((r) => `
+          <div class="room-row" data-open-room="${esc(r.souk_id)}">
+            <div class="row-start">
+              <div class="stack-sm" style="min-width: 0; flex: 1;">
+                <div class="row-inline">
+                  <span style="font-weight: 600; font-size: 15px;">${esc(r.name)}</span>
+                  ${r.template ? `<span class="pill">${esc(r.template)}</span>` : ""}
+                  ${r.not_working_since ? `<span class="pill pill-err">Program error</span>` : ""}
+                </div>
+                <div class="muted" style="font-size: 13px;">${esc(r.summary || "")}</div>
+                <div class="mono faint" style="font-size: 12px;">
+                  id: ${esc(shortId(r.souk_id))} · roles: ${esc((r.roles || []).join(", ") || "—")}
+                </div>
+              </div>
+              <div class="mono faint" style="text-align: right; font-size: 12px; flex-shrink: 0;">
+                <div>${esc(r.member_count)} members</div>
+                <div>${esc(r.active_member_count)} active (7d)</div>
+              </div>
+            </div>
+          </div>
+        `).join("") : `
+          <div style="padding: 22px; text-align: center;" class="faint">No publicly listed rooms on this host yet.</div>
+        `}
+      </div>
+    </section>
+  `;
+
+  const templatesHtml = state.templates.length ? `
+    <section class="stack-sm">
+      <div class="label-mono">Host Templates (${state.templates.length})</div>
+      <div class="panel" style="overflow: hidden;">
+        ${state.templates.map((t, i) => `
+          <div style="padding: 12px 18px; ${i > 0 ? "border-top: 1px solid var(--line);" : ""}" class="row-between">
+            <div style="min-width: 0; flex: 1;">
+              <a href="/templates/${encodeURIComponent(t.template)}" class="mono" style="font-weight: 600; font-size: 13.5px;">${esc(t.template)}</a>
+              <div class="muted" style="font-size: 12.5px; margin-top: 2px;">${esc(t.summary || "")}</div>
+            </div>
+            <span class="pill">${esc((t.roles || []).join(", ") || "—")}</span>
+          </div>
+        `).join("")}
+      </div>
+    </section>
+  ` : "";
+
+  return `
+    <div class="stack-lg">
+      <div class="hairline-b" style="padding-bottom: 18px;">
+        <div class="label-mono">Neutral Enclave Explorer</div>
+        <h1 style="margin-top: 4px;">Souk Rooms</h1>
+        <p class="muted" style="margin: 6px 0 0; font-size: 13.5px;">
+          Verify any room's attested rules, activity log, and generic actions before sharing private inputs.
+          <a href="/" style="margin-left: 6px;">CLI &amp; MCP Docs →</a>
+        </p>
+      </div>
+      ${invitesHtml}
+      ${myRoomsHtml}
+      ${listedHtml}
+      ${templatesHtml}
+    </div>
+  `;
+}
+
+// =========================================================================
+// VIEW 2: UNIVERSAL ROOM PAGE
+// =========================================================================
+function renderRoomRulesTab(prog, meta) {
+  const bundle = prog.bundle || {};
+  const fileNames = Object.keys(bundle);
+  const currentFile = (state.selectedFile && bundle[state.selectedFile] !== undefined)
+    ? state.selectedFile : (fileNames[0] || "souk.py");
+  const flow = prog.information_flow || {};
+  const egress = flow.egress || {};
+  const verdict = flow.verdict || "unknown";
+  const verdictTone = verdict.startsWith("verified") ? "pill-ok" : "pill-warn";
+
+  const accessText = [
+    meta.roles.length ? "Roles: " + meta.roles.join(", ") : "Roles declared dynamically",
+    meta.creatorRoles.length ? "Creator: " + meta.creatorRoles.join(", ") : "",
+    meta.ephemeral ? "EPHEMERAL=True (RAM-only)" : "",
+  ].filter(Boolean).join(" · ");
+
+  const egressParts = [];
+  if (egress.allow_freeform_reply === false) egressParts.push("Freeform replies blocked");
+  if (egress.bits_per_output != null) egressParts.push("≤ " + egress.bits_per_output + " bits/output");
+  if (meta.relayPeers.length) egressParts.push("Relay peers: " + meta.relayPeers.join(", "));
+  if (prog.network && Object.keys(prog.network).length) egressParts.push("Outbound hosts disclosed");
+  if (!egressParts.length) egressParts.push("Verdict: " + verdict);
+
+  const govText = prog.notice
+    ? "Notice window: " + fmtNotice(prog.notice) + (prog.notice_engaged ? " (active)" : " (activates once other members join)")
+    : "Immediate revisions (0s notice) unless restricted in before_tool";
+
+  return `
+    <div class="stack-lg">
+      <section class="stack-sm">
+        <div class="row-between">
+          <span class="label-mono">Attested Rules Summary</span>
+          <span class="pill ${verdictTone}">${esc(verdict)}</span>
+        </div>
+        <div class="grid-3">
+          <div class="panel" style="padding: 14px;">
+            <div class="label-mono">1 · Admission</div>
+            <div style="font-weight: 600; margin-top: 4px;">Roles &amp; Lifecycle</div>
+            <div class="muted" style="font-size: 12.5px; margin-top: 4px;">${esc(accessText)}</div>
+          </div>
+          <div class="panel" style="padding: 14px;">
+            <div class="label-mono">2 · Boundaries</div>
+            <div style="font-weight: 600; margin-top: 4px;">Egress &amp; Network</div>
+            <div class="muted" style="font-size: 12.5px; margin-top: 4px;">${esc(egressParts.join(" · "))}</div>
+          </div>
+          <div class="panel" style="padding: 14px;">
+            <div class="label-mono">3 · Governance</div>
+            <div style="font-weight: 600; margin-top: 4px;">Rule Changes</div>
+            <div class="muted" style="font-size: 12.5px; margin-top: 4px;">${esc(govText)}</div>
+          </div>
+        </div>
+      </section>
+
+      ${bundle["guide.md"] ? `
+        <section class="panel" style="overflow: hidden;">
+          <div class="row-between" style="padding: 10px 14px; background: var(--code); border-bottom: ${state.showGuide ? "1px solid var(--line)" : "0"};">
+            <span class="label-mono">Room Guide (guide.md)</span>
+            <button id="toggle-guide-btn" class="btn btn-sm" type="button">${state.showGuide ? "Hide" : "Read guide"}</button>
+          </div>
+          ${state.showGuide ? `<div class="pre-wrap" style="padding: 14px 16px; font-size: 13px; color: var(--dim);">${esc(bundle["guide.md"])}</div>` : ""}
+        </section>
+      ` : ""}
+
+      <section class="panel" style="overflow: hidden;">
+        <div class="row-between" style="padding: 10px 14px; background: var(--code); border-bottom: 1px solid var(--line);">
+          <div class="seg-wrap">
+            ${fileNames.map((fn) => `
+              <button class="seg-btn ${currentFile === fn ? "active" : ""}" type="button" data-file="${esc(fn)}">${esc(fn)}</button>
+            `).join("")}
+          </div>
+          <div class="row-inline">
+            <span class="mono faint" style="font-size: 12px;">sha256 ${esc((prog.revision || "").slice(0, 12))}</span>
+            <button class="btn btn-sm" type="button" data-copy="${esc(bundle[currentFile] || "")}">Copy</button>
+          </div>
+        </div>
+        <pre class="code">${codeLines(bundle[currentFile] || "")}</pre>
+      </section>
+
+      <section class="grid-2">
+        <div class="panel" style="padding: 16px;">
+          <div class="label-mono" style="margin-bottom: 10px;">Static Information-Flow Audit</div>
+          <div class="stack-sm" style="font-size: 12.5px;">
+            <div class="row-between"><span class="faint">Verdict</span><span class="mono">${esc(verdict)}</span></div>
+            <div class="row-between"><span class="faint">Sealed fields</span><span class="mono">${esc((flow.sealed_fields || []).join(", ") || "none declared")}</span></div>
+            <div class="row-between"><span class="faint">External providers</span><span class="mono">${esc((flow.external_providers || []).join(", ") || "none (air-gapped)")}</span></div>
+            <div class="row-between"><span class="faint">Taint findings</span><span class="mono">${esc((flow.taint_findings || []).length)}</span></div>
+          </div>
+        </div>
+
+        <div class="panel" style="padding: 16px;">
+          <div class="label-mono" style="margin-bottom: 10px;">Host Disclosures</div>
+          <div class="stack-sm" style="font-size: 12.5px;">
+            <div class="row-between"><span class="faint">Models</span><span class="mono">${esc((prog.models || []).join(", ") || "host default / CLI")}</span></div>
+            <div class="row-between"><span class="faint">Kits</span><span class="mono">${esc(meta.kits.join(", ") || "none")}</span></div>
+            <div class="row-between"><span class="faint">Network</span><span class="mono">${esc(prog.network ? JSON.stringify(prog.network) : "none")}</span></div>
+            <div class="row-between"><span class="faint">Earlier revisions</span><span class="mono">${esc((prog.earlier || []).length)}</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderRoomActivityTab() {
+  const questions = state.inbox.filter((r) => r.kind === "Question");
+  const threads = state.inbox.filter((r) => r.kind === "Thread");
+  const events = state.inbox.filter((r) => r.kind !== "Question" && r.kind !== "Thread");
+  const filtered = state.activityFilter === "all"
+    ? [...threads, ...events]
+    : state.activityFilter === "threads"
+      ? threads
+      : state.activityFilter === "notices"
+        ? events.filter((e) => e.kind === "RevisionNotice" || e.kind === "ProgramError")
+        : events.filter((e) => e.kind === "Message" || e.kind === "Output");
+
+  const questionHtml = questions.length ? `
+    <section class="stack-sm">
+      <div class="label-mono">Action Required (${questions.length})</div>
+      ${questions.map((q) => {
+        const p = q.payload || {};
+        const qid = p.id || "";
+        const options = Array.isArray(p.options) ? p.options : [];
+        return `
+          <div class="panel" style="padding: 16px; border-color: var(--accent-line);">
+            <div class="row-between">
+              <span class="pill pill-accent">Question / Approval</span>
+              <span class="mono faint" style="font-size: 12px;">${esc(qid)}</span>
+            </div>
+            <div class="pre-wrap" style="margin-top: 8px; font-size: 13.5px;">${esc(p.prompt || p.text || JSON.stringify(p))}</div>
+            <div class="row-inline" style="margin-top: 12px;">
+              ${options.length ? options.map((opt) => `
+                <button class="btn btn-sm" type="button" data-answer-qid="${esc(qid)}" data-answer-val="${esc(typeof opt === "string" ? opt : JSON.stringify(opt))}">
+                  ${esc(typeof opt === "string" ? opt : (opt.label || JSON.stringify(opt)))}
+                </button>
+              `).join("") : `
+                <input class="field" style="max-width: 300px;" placeholder="Type your answer…" data-answer-input="${esc(qid)}">
+                <button class="btn btn-primary btn-sm" type="button" data-answer-submit="${esc(qid)}">Submit</button>
+              `}
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </section>
+  ` : "";
+
+  const threadViewHtml = state.activeThreadId ? `
+    <section class="panel" style="overflow: hidden; border-color: var(--accent-line);">
+      <div class="row-between" style="padding: 10px 14px; background: var(--accent-soft); border-bottom: 1px solid var(--accent-line);">
+        <span class="mono" style="font-size: 12.5px; color: var(--accent);">Thread ${esc(state.activeThreadId)}</span>
+        <button id="close-thread-btn" class="btn btn-sm" type="button">Close thread</button>
+      </div>
+      <div style="padding: 12px 16px;" class="stack-sm">
+        ${state.threadRows.length ? state.threadRows.map((row) => `
+          <div class="code-box" style="padding: 10px 12px;">
+            <div class="row-between">
+              <span class="pill">${esc(row.kind)}</span>
+              <span class="mono faint" style="font-size: 11.5px;">${esc(fmtTime(row.at))}</span>
+            </div>
+            <div class="pre-wrap" style="margin-top: 6px; font-size: 13px;">${esc(formatRowBody(row))}</div>
+          </div>
+        `).join("") : `<div class="faint" style="font-size: 13px;">No messages in this thread yet.</div>`}
+        <form id="thread-reply-form" class="row-inline" style="padding-top: 6px;">
+          <input id="thread-reply-text" class="field" style="flex: 1;" required placeholder="Reply in this thread…">
+          <button class="btn btn-primary btn-sm" type="submit">Reply</button>
+        </form>
+      </div>
+    </section>
+  ` : "";
+
+  return `
+    <div class="stack-md">
+      ${questionHtml}
+      ${threadViewHtml}
+
+      <div class="row-between">
+        <div class="seg-wrap">
+          ${[["all", "All"], ["threads", "Threads (" + threads.length + ")"], ["messages", "Messages"], ["notices", "Notices"]].map(([k, lbl]) => `
+            <button class="seg-btn ${state.activityFilter === k ? "active" : ""}" type="button" data-act-filter="${k}">${lbl}</button>
+          `).join("")}
+        </div>
+        <button id="refresh-inbox-btn" class="btn btn-sm" type="button">Refresh</button>
+      </div>
+
+      <div class="panel" style="overflow: hidden;">
+        ${filtered.length ? filtered.map((row, idx) => {
+          const isThread = row.kind === "Thread";
+          const p = row.payload || {};
+          const badgeTone = row.kind === "RevisionNotice" ? "pill-warn"
+            : row.kind === "ProgramError" ? "pill-err"
+            : isThread ? "pill-accent" : "";
+          return `
+            <div style="padding: 13px 16px; ${idx > 0 ? "border-top: 1px solid var(--line);" : ""}" class="${isThread ? "room-row" : ""}" ${isThread ? `data-open-thread="${esc(p.id || row.thread || "")}"` : ""}>
+              <div class="row-start">
+                <div style="min-width: 0; flex: 1;">
+                  <div class="row-inline">
+                    <span class="pill ${badgeTone}">${esc(row.kind)}</span>
+                    ${p.kind ? `<span class="mono faint" style="font-size: 12px;">kind: ${esc(p.kind)}</span>` : ""}
+                    ${p.amin_working_since ? `<span class="pill pill-warn">Amin working…</span>` : ""}
+                  </div>
+                  <div class="pre-wrap" style="margin-top: 6px; font-size: 13px;">${esc(formatRowBody(row))}</div>
+                </div>
+                <div class="mono faint" style="font-size: 12px; text-align: right; flex-shrink: 0;">
+                  <div>${esc(fmtTime(row.at))}</div>
+                  ${row.seq ? `<div>#${esc(row.seq)}</div>` : (isThread ? `<div style="color: var(--accent);">Open →</div>` : "")}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("") : `
+          <div style="padding: 28px; text-align: center;" class="faint">
+            No visible activity rows in your inbox yet.
+          </div>
+        `}
+      </div>
+    </div>
+  `;
+}
+
+function formatRowBody(row) {
+  const p = row.payload || {};
+  if (row.kind === "Thread") {
+    return (p.title || p.key || p.id || "Thread") + " · members: " + ((p.members || []).length);
+  }
+  if (typeof p.text === "string" && p.text) return p.text;
+  if (typeof p.message === "string" && p.message) return p.message;
+  if (typeof p.error === "string" && p.error) return p.error;
+  return JSON.stringify(p, null, 2);
+}
+
+function renderRoomInteractTab(meta) {
+  const allActions = [
+    ...meta.actions.map((a) => ({ ...a, custom: false })),
+    { kind: "message", role: "any", fields: [], custom: true },
+  ];
+  const idx = Math.min(state.selectedActionIdx, allActions.length - 1);
+  const act = allActions[idx];
+
+  let previewKind = act.custom ? (state.actionInputs.__custom_kind || "message") : act.kind;
+  let previewText = "";
+  let previewThread = state.actionInputs.__thread_id || "";
+
+  if (act.custom) {
+    previewText = state.actionInputs.__custom_text || "";
+  } else {
+    const obj = {};
+    act.fields.forEach((f) => {
+      const key = act.kind + ":" + f.name;
+      const v = state.actionInputs[key];
+      if (v !== undefined && v !== "") {
+        if (f.isBool) obj[f.name] = v === "true";
+        else if (f.isInt && /^-?\d+$/.test(v)) obj[f.name] = Number(v);
+        else obj[f.name] = v;
+      }
+    });
+    previewText = JSON.stringify(obj);
+  }
+
+  const sendPayload = { kind: previewKind, text: previewText };
+  if (previewThread) sendPayload.thread_id = previewThread;
+  const cliCmd = `souk send ${state.roomId} '${JSON.stringify(sendPayload)}'`;
+
+  return `
+    <div class="stack-md">
+      <div class="muted" style="font-size: 13px;">
+        Generic interaction surface. Declared <span class="mono">@on_message</span> schemas appear automatically; <span class="mono">Custom Message</span> works for any raw <span class="mono">on_event</span> room.
+      </div>
+      <div class="grid-interact">
+        <div class="panel" style="padding: 8px;">
+          <div class="label-mono" style="padding: 6px 8px;">Actions (${allActions.length})</div>
+          ${allActions.map((a, i) => `
+            <button type="button" data-select-action="${i}"
+              style="width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px; background: ${i === idx ? "var(--code)" : "transparent"}; color: var(--ink);">
+              <span class="mono" style="font-size: 12.5px; font-weight: 500;">${esc(a.custom ? "Custom (on_event)" : a.kind)}</span>
+              <span class="pill" style="font-size: 11px; padding: 1px 6px;">${esc(a.role)}</span>
+            </button>
+          `).join("")}
+        </div>
+
+        <form id="interact-form" class="panel stack-md" style="padding: 18px;">
+          <div class="row-between hairline-b" style="padding-bottom: 10px;">
+            <div>
+              <div class="mono" style="font-weight: 600; font-size: 14.5px;">${esc(act.custom ? "Custom Message" : act.kind)}</div>
+              <div class="faint" style="font-size: 12px;">Sends via real <span class="mono">POST /api/souk_send</span></div>
+            </div>
+            <span class="pill pill-accent">role: ${esc(act.role)}</span>
+          </div>
+
+          ${act.custom ? `
+            <div class="stack-sm">
+              <div>
+                <label class="label-mono" style="display: block; margin-bottom: 4px;">kind</label>
+                <input class="field mono" data-act-key="__custom_kind" value="${esc(state.actionInputs.__custom_kind || "message")}" placeholder="message / help / open_vault / ...">
+              </div>
+              <div>
+                <label class="label-mono" style="display: block; margin-bottom: 4px;">text (plain text or JSON)</label>
+                <textarea rows="4" class="field mono" data-act-key="__custom_text" placeholder="Message body or JSON payload…">${esc(state.actionInputs.__custom_text || "")}</textarea>
+              </div>
+            </div>
+          ` : `
+            <div class="stack-sm">
+              ${act.fields.length ? act.fields.map((f) => {
+                const k = act.kind + ":" + f.name;
+                const val = state.actionInputs[k] || "";
+                if (f.isBool) {
+                  return `
+                    <div>
+                      <label class="label-mono" style="display: block; margin-bottom: 4px;">${esc(f.name)} ${f.optional ? "(optional)" : ""}</label>
+                      <select class="field mono" data-act-key="${esc(k)}">
+                        <option value="">(unset)</option>
+                        <option value="true" ${val === "true" ? "selected" : ""}>true</option>
+                        <option value="false" ${val === "false" ? "selected" : ""}>false</option>
+                      </select>
+                    </div>
+                  `;
+                }
+                return `
+                  <div>
+                    <label class="label-mono" style="display: block; margin-bottom: 4px;">${esc(f.name)} ${f.optional ? "(optional)" : ""}</label>
+                    <input class="field mono" data-act-key="${esc(k)}" value="${esc(val)}" placeholder="${esc(f.rawType)}">
+                  </div>
+                `;
+              }).join("") : `<div class="muted" style="font-size: 12.5px;">No schema fields required — sends empty JSON object.</div>`}
+            </div>
+          `}
+
+          <div>
+            <label class="label-mono" style="display: block; margin-bottom: 4px;">thread_id (optional)</label>
+            <input class="field mono" data-act-key="__thread_id" value="${esc(previewThread)}" placeholder="Leave blank for room-level message">
+          </div>
+
+          <div class="code-box" style="padding: 10px 12px;">
+            <div class="row-between" style="margin-bottom: 4px;">
+              <span class="label-mono">Equivalent CLI</span>
+              <button class="btn btn-sm" type="button" data-copy="${esc(cliCmd)}">Copy CLI</button>
+            </div>
+            <div class="mono muted" style="font-size: 12px; word-break: break-all;">${esc(cliCmd)}</div>
+          </div>
+
+          <div id="interact-err" class="error-text"></div>
+          <div class="row-between">
+            <span class="faint" style="font-size: 12px;">Encrypted &amp; evaluated inside enclave</span>
+            <button class="btn btn-primary" type="submit">Send Message</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+}
+
+function renderRoomGovernanceTab(prog, meta) {
+  const roles = meta.roles.length ? meta.roles : ["member"];
+  const chosenRole = state.invRole && roles.includes(state.invRole) ? state.invRole : roles[roles.length - 1];
+  const cliInvite = `souk invite-link ${state.roomId} ${chosenRole} --uses ${state.invUses} --days ${state.invDays}`;
+  const pending = prog.pending;
+  const pendingKeys = prog.pending_keys;
+  const flow = prog.information_flow || {};
+  const providers = flow.external_providers || [];
+
+  let pendingHtml = `
+    <section class="panel" style="padding: 15px 18px;">
+      <div class="row-between">
+        <div class="row-inline">
+          <span style="font-weight: 600;">Pending Revisions</span>
+          <span class="pill pill-ok">0 pending · rules stable</span>
+        </div>
+        <span class="mono faint" style="font-size: 12px;">Notice: ${esc(fmtNotice(prog.notice))}</span>
+      </div>
+    </section>
+  `;
+
+  if (pending) {
+    const oldSrc = (prog.bundle || {})["souk.py"] || "";
+    const newSrc = (pending.bundle || {})["souk.py"] || "";
+    const diff = simpleLineDiff(oldSrc, newSrc);
+    pendingHtml = `
+      <section class="panel" style="overflow: hidden; border-color: var(--warn-line);">
+        <div class="row-between" style="padding: 12px 16px; background: var(--warn-bg); border-bottom: 1px solid var(--warn-line);">
+          <div class="row-inline">
+            <span style="font-weight: 600; color: var(--warn);">Pending Revision</span>
+            <span class="mono" style="font-size: 12px;">${esc((prog.revision || "").slice(0, 8))} → ${esc((pending.revision || "").slice(0, 8))}</span>
+          </div>
+          <span class="pill pill-warn">Effective ${esc(fmtTime(pending.effective_at))}</span>
+        </div>
+        <pre class="code">${diff.map((d) => `<div class="diff-${d.t}">${esc(d.s)}</div>`).join("")}</pre>
+      </section>
+    `;
+  }
+
+  const pendingKeysHtml = pendingKeys ? `
+    <section class="panel" style="padding: 14px 18px; border-color: var(--warn-line);">
+      <div class="row-between">
+        <span style="font-weight: 600;">Pending Sealed Key Rotation</span>
+        <span class="pill pill-warn">Effective ${esc(fmtTime(pendingKeys.effective_at))}</span>
+      </div>
+      <div class="mono muted" style="font-size: 12px; margin-top: 6px;">
+        tool_keys: ${esc((pendingKeys.tool_keys || []).join(", ") || "none")} · model_keys: ${esc((pendingKeys.model_keys || []).join(", ") || "none")}
+      </div>
+    </section>
+  ` : "";
+
+  const keysSectionHtml = (providers.length || (prog.models && prog.models.length) || prog.network) ? `
+    <section class="panel" style="overflow: hidden;">
+      <div class="row-between" style="padding: 12px 16px; background: var(--code); border-bottom: 1px solid var(--line);">
+        <div>
+          <div class="row-inline">
+            <span style="font-weight: 600;">Per-Room Sealed Keys &amp; Providers</span>
+            <span class="pill">This room only</span>
+          </div>
+          <div class="muted" style="font-size: 12px; margin-top: 2px;">
+            Secrets are sealed inside this room's enclave and never readable by the browser.
+          </div>
+        </div>
+        <button class="btn btn-sm mono" type="button" data-copy="souk revise ${esc(state.roomId)} --keys-only">Copy Rotate CLI</button>
+      </div>
+      <div style="padding: 14px 16px;" class="stack-sm">
+        <div class="row-between" style="font-size: 12.5px;">
+          <span class="faint">Declared external providers</span>
+          <span class="mono">${esc(providers.join(", ") || "host default")}</span>
+        </div>
+        <div class="row-between" style="font-size: 12.5px;">
+          <span class="faint">Declared models</span>
+          <span class="mono">${esc((prog.models || []).join(", ") || "runtime default")}</span>
+        </div>
+        <div class="row-between" style="font-size: 12.5px;">
+          <span class="faint">Rotation notice policy</span>
+          <span class="mono">${esc(prog.notice ? fmtNotice(prog.notice) + " (or keys_only rule in before_tool)" : "immediate")}</span>
+        </div>
+      </div>
+    </section>
+  ` : "";
+
+  return `
+    <div class="stack-lg">
+      ${pendingHtml}
+      ${pendingKeysHtml}
+
+      <section class="panel" style="overflow: hidden;">
+        <div class="row-between" style="padding: 11px 16px; background: var(--code); border-bottom: 1px solid var(--line);">
+          <span class="label-mono">Invite Links (${state.inviteLinks.length})</span>
+          <button id="toggle-inv-form" class="btn btn-sm" type="button">${state.showInviteForm ? "Close" : "+ Create Invite Link"}</button>
+        </div>
+
+        ${state.showInviteForm ? `
+          <div style="padding: 16px; background: var(--ground); border-bottom: 1px solid var(--line);" class="stack-md">
+            <div class="grid-invite">
+              <div>
+                <label class="label-mono" style="display: block; margin-bottom: 4px;">Role</label>
+                <select id="inv-role" class="field mono">
+                  ${roles.map((ro) => `<option value="${esc(ro)}" ${ro === chosenRole ? "selected" : ""}>${esc(ro)}</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <label class="label-mono" style="display: block; margin-bottom: 4px;">Expires</label>
+                <select id="inv-days" class="field mono">
+                  ${[["1", "1 day"], ["7", "7 days"], ["30", "30 days"]].map(([v, l]) => `<option value="${v}" ${v === state.invDays ? "selected" : ""}>${l}</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <label class="label-mono" style="display: block; margin-bottom: 4px;">Max Uses</label>
+                <select id="inv-uses" class="field mono">
+                  ${["1", "3", "5", "10"].map((u) => `<option value="${u}" ${u === state.invUses ? "selected" : ""}>${u}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+
+            <div class="row-between">
+              <button id="toggle-inv-cli" class="btn-link mono" type="button" style="font-size: 12px;">
+                ${state.showInviteCli ? "Hide CLI command" : "Show CLI command"}
+              </button>
+              <button id="mint-invite-btn" class="btn btn-primary" type="button">Create Invite Link</button>
+            </div>
+
+            ${state.showInviteCli ? `
+              <div class="code-box" style="padding: 10px 12px;">
+                <div class="row-between">
+                  <span class="mono muted" style="font-size: 12px; word-break: break-all;">${esc(cliInvite)}</span>
+                  <button class="btn btn-sm" type="button" data-copy="${esc(cliInvite)}">Copy CLI</button>
+                </div>
+              </div>
+            ` : ""}
+
+            <div id="inv-err" class="error-text"></div>
+
+            ${state.lastMinted && state.lastMinted.soukId === state.roomId ? `
+              <div style="padding: 12px; border-radius: 8px; background: var(--ok-bg); border: 1px solid var(--ok-line);" class="stack-sm">
+                <div class="row-between">
+                  <span class="mono" style="font-size: 12px; font-weight: 600; color: var(--ok);">Invite link created (shown once)</span>
+                  <button class="btn btn-sm" type="button" data-copy="${esc(state.lastMinted.url)}">Copy Link</button>
+                </div>
+                <div class="mono" style="font-size: 12px; word-break: break-all;">${esc(state.lastMinted.url)}</div>
+              </div>
+            ` : ""}
+          </div>
+        ` : ""}
+
+        <div>
+          ${state.inviteLinks.length ? state.inviteLinks.map((lnk, idx) => `
+            <div class="row-between" style="padding: 12px 16px; ${idx > 0 ? "border-top: 1px solid var(--line);" : ""}">
+              <div>
+                <div class="row-inline">
+                  <span class="mono" style="font-size: 12.5px;">${esc(shortId(lnk.link_id))}</span>
+                  <span class="pill" style="font-size: 11px;">${esc((lnk.roles || []).join(", "))}</span>
+                </div>
+                <div class="mono faint" style="font-size: 11.5px; margin-top: 2px;">
+                  uses left: ${esc(lnk.uses_left)} · expires ${esc(fmtTime(lnk.expires))}
+                </div>
+              </div>
+              <button class="btn btn-sm" type="button" data-revoke-link="${esc(lnk.link_id)}">Revoke</button>
+            </div>
+          `).join("") : `
+            <div style="padding: 22px; text-align: center;" class="faint">
+              No active invite links created by you for this room.
+            </div>
+          `}
+        </div>
+      </section>
+
+      ${keysSectionHtml}
+    </div>
+  `;
+}
+
+function renderRoom() {
+  const myRoom = state.mySouks.find((s) => s.souk_id === state.roomId);
+  const listedRoom = state.listed.find((s) => s.souk_id === state.roomId);
+  const roomName = (myRoom && myRoom.name) || (listedRoom && listedRoom.name) || shortId(state.roomId);
+
+  if (state.roomLoading) {
+    return `<div class="panel" style="padding: 32px; text-align: center;" class="muted">Loading attested room state…</div>`;
+  }
+
+  if (!state.token) {
+    return `
+      <div class="stack-lg">
+        <div class="row-inline" style="font-size: 13px;">
+          <button id="back-home" class="btn-link" type="button">Rooms</button>
+          <span class="faint">/</span>
+          <span class="mono">${esc(shortId(state.roomId))}</span>
+        </div>
+        <div class="panel stack-md" style="padding: 24px;">
+          <h1>${esc(roomName)}</h1>
+          ${listedRoom ? `<p class="muted" style="margin: 0;">${esc(listedRoom.summary || "")}</p>` : ""}
+          ${state.programAttestation ? `
+            <div class="code-box" style="padding: 12px;">
+              <div class="label-mono">Program Attestation</div>
+              <div class="mono" style="font-size: 12px; margin-top: 4px; word-break: break-all;">revision: ${esc(state.programAttestation.revision || state.programAttestation.program_sha || "verified")}</div>
+            </div>
+          ` : ""}
+          <div class="row-between hairline-t" style="padding-top: 14px;">
+            <span class="muted" style="font-size: 13px;">Sign in to inspect full <span class="mono">souk.py</span>, inbox activity, and actions.</span>
+            <button id="room-signin-btn" class="btn btn-primary" type="button">Sign in</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (state.roomError || !state.program) {
+    return `
+      <div class="stack-md">
+        <button id="back-home" class="btn-link" type="button">← Back to Rooms</button>
+        <div class="panel" style="padding: 24px;">
+          <h2>Unable to inspect room ${esc(shortId(state.roomId))}</h2>
+          <p class="error-text">${esc(state.roomError || "Room not found or not accessible to your account.")}</p>
+        </div>
+      </div>
+    `;
+  }
+
+  const prog = state.program;
+  const meta = inspectSource((prog.bundle || {})["souk.py"] || "");
+  const isMember = !!myRoom;
+
+  let bodyHtml = "";
+  if (state.roomTab === "rules") bodyHtml = renderRoomRulesTab(prog, meta);
+  else if (state.roomTab === "activity") bodyHtml = renderRoomActivityTab();
+  else if (state.roomTab === "interact") bodyHtml = renderRoomInteractTab(meta);
+  else bodyHtml = renderRoomGovernanceTab(prog, meta);
+
+  return `
+    <div class="stack-lg">
+      <div class="row-between">
+        <div class="row-inline" style="font-size: 13px;">
+          <button id="back-home" class="btn-link" type="button">Rooms</button>
+          <span class="faint">/</span>
+          <span class="mono">${esc(shortId(state.roomId))}</span>
+        </div>
+        <div class="row-inline">
+          <button class="btn btn-sm mono" type="button" data-copy="souk audit ${esc(state.roomId)}">Copy souk audit</button>
+          <button class="btn btn-sm mono" type="button" data-copy="${esc(state.roomId)}">Copy ID</button>
+        </div>
+      </div>
+
+      <div class="hairline-b stack-sm" style="padding-bottom: 18px;">
+        <div class="row-between">
+          <div class="row-inline">
+            <h1>${esc(roomName)}</h1>
+            <span class="pill pill-ok">✓ Verified Program</span>
+            ${myRoom ? (myRoom.roles || []).map((r) => `<span class="pill pill-accent">${esc(r)}</span>`).join("") : `<span class="pill">Preview</span>`}
+          </div>
+          ${!isMember && listedRoom ? `<button id="request-join-btn" class="btn btn-primary btn-sm" type="button">Request to Join</button>` : ""}
+        </div>
+        ${meta.docstring || (listedRoom && listedRoom.summary) ? `<p class="muted" style="margin: 0; font-size: 13.5px;">${esc(meta.docstring || listedRoom.summary)}</p>` : ""}
+        <div class="mono faint row-inline" style="font-size: 12px;">
+          <span>rev ${esc((prog.revision || "").slice(0, 12))}</span>
+          <span>·</span>
+          <span>${meta.ephemeral ? "EPHEMERAL" : "Persistent"}</span>
+          <span>·</span>
+          <span>notice ${esc(fmtNotice(prog.notice))}</span>
+        </div>
+      </div>
+
+      <div class="tabs" style="margin-top: 0;">
+        <button class="tab-btn ${state.roomTab === "rules" ? "active" : ""}" type="button" data-room-tab="rules">Rules &amp; Code</button>
+        ${isMember ? `
+          <button class="tab-btn ${state.roomTab === "activity" ? "active" : ""}" type="button" data-room-tab="activity">Activity (${state.inbox.length})</button>
+          <button class="tab-btn ${state.roomTab === "interact" ? "active" : ""}" type="button" data-room-tab="interact">Interact</button>
+          <button class="tab-btn ${state.roomTab === "governance" ? "active" : ""}" type="button" data-room-tab="governance">Governance &amp; Keys</button>
+        ` : ""}
+      </div>
+
+      <div>${bodyHtml}</div>
+    </div>
+  `;
+}
+
+// =========================================================================
+// VIEW 3: INVITE PRE-JOIN VERIFICATION
+// =========================================================================
+function renderInviteView() {
+  if (state.inviteError) {
+    return `
+      <div class="stack-md" style="max-width: 680px; margin: 0 auto;">
+        <button id="back-home" class="btn-link" type="button">← Back to Explorer</button>
+        <div class="panel" style="padding: 24px;">
+          <h2>Invite link unavailable</h2>
+          <p class="error-text">${esc(state.inviteError)}</p>
+        </div>
+      </div>
+    `;
+  }
+  const p = state.invitePreview;
+  if (!p) {
+    return `<div class="panel" style="padding: 28px; text-align: center;" class="muted">Inspecting invite link…</div>`;
+  }
+  return `
+    <div class="stack-md" style="max-width: 720px; margin: 0 auto;">
+      <button id="back-home" class="btn-link" type="button">← Back to Explorer</button>
+      <section class="panel stack-md" style="padding: 26px;">
+        <div class="row-inline">
+          <span class="pill pill-accent">Invite Verification</span>
+          <span class="mono faint" style="font-size: 12px;">Expires ${esc(fmtTime(p.expires))}</span>
+        </div>
+        <div>
+          <h1>You're invited to ${esc(p.name)}</h1>
+          <div class="muted" style="margin-top: 4px;">Role: <span class="mono" style="color: var(--ink); font-weight: 600;">${esc((p.roles || []).join(", "))}</span></div>
+        </div>
+        ${p.operators_reads ? `
+          <div class="code-box" style="padding: 12px;">
+            <div class="label-mono">Access Policy</div>
+            <div style="font-size: 13px; margin-top: 4px; color: var(--dim);">${esc(p.operators_reads)}</div>
+          </div>
+        ` : ""}
+        ${p.guide ? `
+          <div class="hairline-t" style="padding-top: 12px;">
+            <div class="label-mono" style="margin-bottom: 6px;">Guide</div>
+            <div class="pre-wrap muted" style="font-size: 13px;">${esc(p.guide)}</div>
+          </div>
+        ` : ""}
+        <div id="inv-accept-err" class="error-text"></div>
+        <div class="row-between hairline-t" style="padding-top: 14px;">
+          <button class="btn btn-sm mono" type="button" data-copy="souk login '${esc(state.inviteLink)}' <email>">Copy CLI login</button>
+          ${state.token
+            ? `<button id="accept-invite-link-btn" class="btn btn-primary" type="button">Accept Invite &amp; Join</button>`
+            : `<button id="invite-signin-btn" class="btn btn-primary" type="button">Sign in to Accept</button>`}
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+// =========================================================================
+// MAIN RENDER & EVENT BINDING
+// =========================================================================
+function render() {
+  const app = $("app");
+  if (state.view === "home") app.innerHTML = renderHome();
+  else if (state.view === "room") app.innerHTML = renderRoom();
+  else app.innerHTML = renderInviteView();
+  bindEvents();
+}
+
+function bindEvents() {
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.onclick = (e) => { e.stopPropagation(); copyText(btn.dataset.copy); };
+  });
+  document.querySelectorAll("[data-open-room]").forEach((el) => {
+    el.onclick = () => navigate("room", el.dataset.openRoom);
+  });
+  document.querySelectorAll("[data-accept-souk]").forEach((btn) => {
+    btn.onclick = async (e) => {
+      e.stopPropagation();
+      btn.disabled = true;
+      try {
+        await apiPost("/api/souk_accept", { souk_id: btn.dataset.acceptSouk });
+        await loadAccount();
+        toast("Joined room");
+        navigate("room", btn.dataset.acceptSouk);
+      } catch (err) {
+        btn.disabled = false;
+        toast(err.message);
+      }
+    };
+  });
+
+  const backHome = $("back-home");
+  if (backHome) backHome.onclick = () => navigate("home");
+  const homeSignIn = $("home-signin-btn");
+  if (homeSignIn) homeSignIn.onclick = () => openAuthModal();
+  const roomSignIn = $("room-signin-btn");
+  if (roomSignIn) roomSignIn.onclick = () => openAuthModal();
+  const invSignIn = $("invite-signin-btn");
+  if (invSignIn) invSignIn.onclick = () => openAuthModal();
+  const homeSignOut = $("home-signout");
+  if (homeSignOut) homeSignOut.onclick = doSignOut;
+
+  document.querySelectorAll("[data-room-tab]").forEach((btn) => {
+    btn.onclick = () => { state.roomTab = btn.dataset.roomTab; render(); };
+  });
+  document.querySelectorAll("[data-file]").forEach((btn) => {
+    btn.onclick = () => { state.selectedFile = btn.dataset.file; render(); };
+  });
+  const togGuide = $("toggle-guide-btn");
+  if (togGuide) togGuide.onclick = () => { state.showGuide = !state.showGuide; render(); };
+
+  const reqJoin = $("request-join-btn");
+  if (reqJoin) {
+    reqJoin.onclick = async () => {
+      reqJoin.disabled = true;
+      try {
+        const res = await apiPost("/api/souk_join", { souk_id: state.roomId, note: "Requested via Souk Explorer" });
+        toast(res.admitted ? "Joined room!" : "Join request sent");
+        await loadAccount();
+        await loadRoom(state.roomId);
+      } catch (err) {
+        reqJoin.disabled = false;
+        toast(err.message);
+      }
+    };
+  }
+
+  // Activity events
+  document.querySelectorAll("[data-act-filter]").forEach((btn) => {
+    btn.onclick = () => { state.activityFilter = btn.dataset.actFilter; render(); };
+  });
+  const refInbox = $("refresh-inbox-btn");
+  if (refInbox) refInbox.onclick = () => loadRoom(state.roomId);
+
+  document.querySelectorAll("[data-open-thread]").forEach((el) => {
+    el.onclick = async () => {
+      const tid = el.dataset.openThread;
+      state.activeThreadId = tid;
+      state.threadRows = [];
+      render();
+      try {
+        state.threadRows = await apiPost("/api/souk_read", { souk_id: state.roomId, thread_id: tid });
+      } catch (err) {
+        toast(err.message);
+      }
+      render();
+    };
+  });
+  const closeTh = $("close-thread-btn");
+  if (closeTh) closeTh.onclick = () => { state.activeThreadId = null; state.threadRows = []; render(); };
+
+  const thForm = $("thread-reply-form");
+  if (thForm) {
+    thForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const text = $("thread-reply-text").value.trim();
+      if (!text) return;
+      try {
+        await apiPost("/api/souk_send", { souk_id: state.roomId, thread_id: state.activeThreadId, text });
+        state.threadRows = await apiPost("/api/souk_read", { souk_id: state.roomId, thread_id: state.activeThreadId });
+        toast("Reply sent");
+        render();
+      } catch (err) {
+        toast(err.message);
+      }
+    };
+  }
+
+  document.querySelectorAll("[data-answer-qid]").forEach((btn) => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await apiPost("/api/souk_answer", {
+          souk_id: state.roomId,
+          question_id: btn.dataset.answerQid,
+          value: btn.dataset.answerVal,
+        });
+        toast("Answer submitted");
+        await loadRoom(state.roomId);
+      } catch (err) {
+        btn.disabled = false;
+        toast(err.message);
+      }
+    };
+  });
+  document.querySelectorAll("[data-answer-submit]").forEach((btn) => {
+    btn.onclick = async () => {
+      const qid = btn.dataset.answerSubmit;
+      const inp = document.querySelector(`[data-answer-input="${CSS.escape(qid)}"]`);
+      if (!inp || !inp.value.trim()) return;
+      btn.disabled = true;
+      try {
+        await apiPost("/api/souk_answer", { souk_id: state.roomId, question_id: qid, value: inp.value.trim() });
+        toast("Answer submitted");
+        await loadRoom(state.roomId);
+      } catch (err) {
+        btn.disabled = false;
+        toast(err.message);
+      }
+    };
+  });
+
+  // Interact tab
+  document.querySelectorAll("[data-select-action]").forEach((btn) => {
+    btn.onclick = () => { state.selectedActionIdx = Number(btn.dataset.selectAction); render(); };
+  });
+  document.querySelectorAll("[data-act-key]").forEach((el) => {
+    const fn = (e) => {
+      state.actionInputs[el.dataset.actKey] = e.target.value;
+      render();
+      const back = document.querySelector(`[data-act-key="${CSS.escape(el.dataset.actKey)}"]`);
+      if (back && back.tagName !== "SELECT") {
+        back.focus();
+        if (back.setSelectionRange) back.setSelectionRange(back.value.length, back.value.length);
+      }
+    };
+    if (el.tagName === "SELECT") el.onchange = fn;
+    else el.oninput = fn;
+  });
+
+  const interactForm = $("interact-form");
+  if (interactForm) {
+    interactForm.onsubmit = async (e) => {
+      e.preventDefault();
+      $("interact-err").textContent = "";
+      const prog = state.program;
+      const meta = inspectSource((prog.bundle || {})["souk.py"] || "");
+      const allActions = [...meta.actions.map((a) => ({ ...a, custom: false })), { kind: "message", role: "any", fields: [], custom: true }];
+      const act = allActions[Math.min(state.selectedActionIdx, allActions.length - 1)];
+      const kind = act.custom ? (state.actionInputs.__custom_kind || "message") : act.kind;
+      let text = "";
+      if (act.custom) {
+        text = state.actionInputs.__custom_text || "";
+      } else {
+        const obj = {};
+        act.fields.forEach((f) => {
+          const v = state.actionInputs[act.kind + ":" + f.name];
+          if (v !== undefined && v !== "") {
+            if (f.isBool) obj[f.name] = v === "true";
+            else if (f.isInt && /^-?\d+$/.test(v)) obj[f.name] = Number(v);
+            else obj[f.name] = v;
+          }
+        });
+        text = JSON.stringify(obj);
+      }
+      const body = { souk_id: state.roomId, kind, text };
+      if (state.actionInputs.__thread_id) body.thread_id = state.actionInputs.__thread_id.trim();
+      try {
+        const res = await apiPost("/api/souk_send", body);
+        toast("Sent (event #" + res.event_id + ")");
+        state.roomTab = "activity";
+        await loadRoom(state.roomId);
+      } catch (err) {
+        $("interact-err").textContent = err.message;
+      }
+    };
+  }
+
+  // Governance & Invites
+  const togInv = $("toggle-inv-form");
+  if (togInv) togInv.onclick = () => { state.showInviteForm = !state.showInviteForm; render(); };
+  const togCli = $("toggle-inv-cli");
+  if (togCli) togCli.onclick = () => { state.showInviteCli = !state.showInviteCli; render(); };
+  const rSel = $("inv-role");
+  if (rSel) rSel.onchange = (e) => { state.invRole = e.target.value; render(); };
+  const dSel = $("inv-days");
+  if (dSel) dSel.onchange = (e) => { state.invDays = e.target.value; render(); };
+  const uSel = $("inv-uses");
+  if (uSel) uSel.onchange = (e) => { state.invUses = e.target.value; render(); };
+
+  const mintBtn = $("mint-invite-btn");
+  if (mintBtn) {
+    mintBtn.onclick = async () => {
+      $("inv-err").textContent = "";
+      mintBtn.disabled = true;
+      const meta = inspectSource(((state.program || {}).bundle || {})["souk.py"] || "");
+      const roles = meta.roles.length ? meta.roles : ["member"];
+      const role = state.invRole && roles.includes(state.invRole) ? state.invRole : roles[roles.length - 1];
+      try {
+        const created = await apiPost("/api/souk_invite_link", {
+          souk_id: state.roomId,
+          roles: [role],
+          uses: Number(state.invUses),
+          days: Number(state.invDays),
+        });
+        state.lastMinted = { soukId: state.roomId, url: created.url };
+        state.inviteLinks = await apiPost("/api/souk_invite_links", { souk_id: state.roomId }).catch(() => state.inviteLinks);
+        render();
+        copyText(created.url, "Invite link created & copied");
+      } catch (err) {
+        mintBtn.disabled = false;
+        $("inv-err").textContent = err.message;
+      }
+    };
+  }
+
+  document.querySelectorAll("[data-revoke-link]").forEach((btn) => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await apiPost("/api/souk_invite_link_revoke", { souk_id: state.roomId, link_id: btn.dataset.revokeLink });
+        state.inviteLinks = state.inviteLinks.filter((l) => l.link_id !== btn.dataset.revokeLink);
+        toast("Invite link revoked");
+        render();
+      } catch (err) {
+        btn.disabled = false;
+        toast(err.message);
+      }
+    };
+  });
+
+  // Invite accept
+  const accInv = $("accept-invite-link-btn");
+  if (accInv) {
+    accInv.onclick = async () => {
+      $("inv-accept-err").textContent = "";
+      accInv.disabled = true;
+      try {
+        const res = await apiPost("/api/souk_invite_accept", { link: state.inviteLink });
+        await loadAccount();
+        toast("Joined!");
+        if (res.souk_id) navigate("room", res.souk_id);
+        else navigate("home");
+      } catch (err) {
+        accInv.disabled = false;
+        $("inv-accept-err").textContent = err.message;
+      }
+    };
+  }
+}
+
+// =========================================================================
+// AUTH MODAL & SIGN OUT
+// =========================================================================
+function openAuthModal() {
+  $("auth-err").textContent = "";
+  $("auth-modal").hidden = false;
+  $("auth-email").focus();
+}
+function closeAuthModal() {
+  $("auth-modal").hidden = true;
+  $("auth-err").textContent = "";
+}
+async function doSignOut() {
+  if (state.token && state.tokenKind === "email") {
+    try { await apiPost("/api/souk_logout", {}); } catch (_) {}
+  }
+  clearSession();
+  renderAuthButton();
+  toast("Signed out");
+  if (state.view === "room") loadRoom(state.roomId);
+  else render();
+}
+
+$("auth-btn").onclick = () => {
+  if (state.token) {
+    if (confirm(state.tokenKind === "key" ? "Clear API key from this browser tab?" : "Sign out of Souk Explorer?")) {
+      doSignOut();
+    }
+  } else {
+    openAuthModal();
+  }
+};
+$("auth-close").onclick = closeAuthModal;
+$("auth-modal").onclick = (e) => { if (e.target === $("auth-modal")) closeAuthModal(); };
+$("auth-mode-email").onclick = () => {
+  $("auth-mode-email").classList.add("active");
+  $("auth-mode-key").classList.remove("active");
+  $("auth-email-pane").hidden = false;
+  $("key-form").hidden = true;
+  $("auth-err").textContent = "";
+};
+$("auth-mode-key").onclick = () => {
+  $("auth-mode-key").classList.add("active");
+  $("auth-mode-email").classList.remove("active");
+  $("auth-email-pane").hidden = true;
+  $("key-form").hidden = false;
+  $("auth-err").textContent = "";
+  $("auth-key").focus();
+};
+
+$("email-form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("auth-err").textContent = "";
+  const email = $("auth-email").value.trim();
+  try {
+    const res = await apiPost("/api/auth/code", { email }, false);
+    state.authChallenge = res.challenge_id;
+    state.authEmail = email;
+    $("code-sent").textContent = "Code sent to " + email + " (valid 10 minutes).";
+    $("email-form").hidden = true;
+    $("code-form").hidden = false;
+    $("auth-code").value = "";
+    $("auth-code").focus();
+  } catch (err) {
+    $("auth-err").textContent = err.message;
+  }
+};
+$("code-restart").onclick = () => {
+  $("code-form").hidden = true;
+  $("email-form").hidden = false;
+  $("auth-err").textContent = "";
+};
+$("code-form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("auth-err").textContent = "";
+  try {
+    const res = await apiPost("/api/auth/verify", {
+      challenge_id: state.authChallenge,
+      code: $("auth-code").value.trim(),
+      session: false,
+    }, false);
+    saveSession(res.token, "email");
+    closeAuthModal();
+    await loadAccount();
+    toast("Signed in");
+    if (state.view === "room" && state.roomId) loadRoom(state.roomId);
+    else render();
+  } catch (err) {
+    $("auth-err").textContent = err.message;
+  }
+};
+$("key-form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("auth-err").textContent = "";
+  const key = $("auth-key").value.trim();
+  if (!key) return;
+  saveSession(key, "key");
+  try {
+    await apiPost("/api/souk_whoami", {});
+    $("auth-key").value = "";
+    closeAuthModal();
+    await loadAccount();
+    toast("Signed in with API key");
+    if (state.view === "room" && state.roomId) loadRoom(state.roomId);
+    else render();
+  } catch (err) {
+    clearSession();
+    $("auth-err").textContent = err.message;
+  }
+};
+
+// =========================================================================
+// GLOBAL SEARCH & SHELL WIRING
+// =========================================================================
+$("brand-home").onclick = () => navigate("home");
+$("attest-btn").onclick = () => { $("attest-drawer").hidden = !$("attest-drawer").hidden; };
+
+const searchInput = $("global-search");
+const searchDrop = $("search-drop");
+searchInput.oninput = () => {
+  const q = searchInput.value.trim();
+  if (!q) { searchDrop.hidden = true; return; }
+  const ql = q.toLowerCase();
+  const seen = new Set();
+  const combined = [...state.mySouks, ...state.listed].filter((r) => {
+    if (seen.has(r.souk_id)) return false;
+    seen.add(r.souk_id);
+    return (r.name || "").toLowerCase().includes(ql) || (r.souk_id || "").toLowerCase().includes(ql);
+  }).slice(0, 8);
+
+  let html = combined.map((r) => `
+    <button type="button" class="room-row" data-jump-room="${esc(r.souk_id)}" style="width: 100%; border: 0; background: transparent; text-align: left; padding: 8px 10px; border-radius: 6px;">
+      <div style="font-weight: 500; font-size: 13px; color: var(--ink);">${esc(r.name)}</div>
+      <div class="mono faint" style="font-size: 11.5px;">${esc(shortId(r.souk_id))}</div>
+    </button>
+  `).join("");
+
+  if (q.includes("/invite/")) {
+    html = `
+      <button type="button" class="room-row" id="jump-invite-link" style="width: 100%; border: 0; background: transparent; text-align: left; padding: 8px 10px; border-radius: 6px;">
+        <div style="font-weight: 500; font-size: 13px; color: var(--accent);">Inspect invite link →</div>
+        <div class="mono faint" style="font-size: 11.5px; overflow: hidden; text-overflow: ellipsis;">${esc(q)}</div>
+      </button>
+    ` + html;
+  } else if (/^[0-9a-f-]{32,40}$/i.test(q) && !combined.some((r) => r.souk_id === q)) {
+    html += `
+      <button type="button" class="room-row" data-jump-room="${esc(q)}" style="width: 100%; border: 0; background: transparent; text-align: left; padding: 8px 10px; border-radius: 6px;">
+        <div style="font-weight: 500; font-size: 13px; color: var(--accent);">Open room ID ${esc(shortId(q))} →</div>
+      </button>
+    `;
+  }
+
+  if (!html) {
+    html = `<div class="faint" style="padding: 8px 10px; font-size: 12.5px;">No matching room. Paste a full room ID or invite link.</div>`;
+  }
+  searchDrop.innerHTML = html;
+  searchDrop.hidden = false;
+
+  searchDrop.querySelectorAll("[data-jump-room]").forEach((btn) => {
+    btn.onclick = () => {
+      searchInput.value = "";
+      searchDrop.hidden = true;
+      navigate("room", btn.dataset.jumpRoom);
+    };
+  });
+  const jInv = $("jump-invite-link");
+  if (jInv) {
+    jInv.onclick = () => {
+      const link = searchInput.value.trim();
+      searchInput.value = "";
+      searchDrop.hidden = true;
+      loadInvitePreview(link);
+    };
+  }
+};
+document.addEventListener("click", (e) => {
+  if (!searchInput.contains(e.target) && !searchDrop.contains(e.target)) searchDrop.hidden = true;
+});
+
+// Theme toggle
+const rootEl = document.documentElement;
+function isDark() {
+  const exp = rootEl.getAttribute("data-theme");
+  if (exp) return exp === "dark";
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+function syncTheme() { $("theme-btn").textContent = isDark() ? "Light" : "Dark"; }
+$("theme-btn").onclick = () => { rootEl.setAttribute("data-theme", isDark() ? "light" : "dark"); syncTheme(); };
+syncTheme();
+
+window.addEventListener("popstate", syncFromUrl);
+
+(async () => {
+  await Promise.all([loadHostStatus(), loadAccount()]);
+  syncFromUrl();
+})();
+</script>
+</body>
+</html>

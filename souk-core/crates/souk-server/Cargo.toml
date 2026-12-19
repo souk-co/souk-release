@@ -1,0 +1,27 @@
+[package]
+name = "souk-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "souk-core"
+path = "src/main.rs"
+
+[dependencies]
+axum.workspace = true
+base64.workspace = true
+hex.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+souk-credits = { path = "../souk-credits" }
+souk-crypto = { path = "../souk-crypto" }
+souk-ledger = { path = "../souk-ledger" }
+souk-policy = { path = "../souk-policy" }
+souk-wasm = { path = "../souk-wasm" }
+thiserror.workspace = true
+tokio.workspace = true
+toml.workspace = true
+uuid.workspace = true

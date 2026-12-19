@@ -1,0 +1,260 @@
+From da68eb9c72b18f6e63049f64c480089c8f1b316f Mon Sep 17 00:00:00 2001
+From: Hang Yin <h4x3rotab@gmail.com>
+Date: Sat, 5 Dec 2026 23:45:38 +0000
+Subject: [PATCH] Accept no_unattested_accelerators as the name of the
+ accelerator claim
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Problem: the Phala Cloud gateway renames the typed session claim
+gpu_attested to no_unattested_accelerators (ACI/1 §8.3,
+Dstack-TEE/private-ai-gateway#748). The session parser requires the
+name gpu_attested in each record. A record with only the new name fails
+with "missing member claims.gpu_attested", and this failure rejects the
+full Phala Cloud session list.
+
+Why this change: the gateway can send the old name, the new name or
+both while the rename occurs. The parser now accepts a record that has
+one of the two names or both, and checks each claim that is present
+with the same rules as the other typed claims. A record with neither
+name, or with null for a name, still fails. Session.Claims holds each
+claim under the name that the record has. No check reads these claims.
+
+User-visible effect: Phala Cloud sessions verify after the gateway
+starts to send the new name. Records from the current gateway verify as
+before. The ACI specification gap document gives the new name and its
+meaning.
+
+Reviewer checks:
+- TestParseSessionAcceleratorClaimNames parses a record with the old
+  name, the new name and both names.
+- TestParseSessionListAcceleratorClaimNames parses the captured list
+  with the new name and rejects an entry with neither name.
+- TestParseSessionRejectsMalformedRecords rejects a record without an
+  accelerator claim, with a null claim and with a malformed new claim.
+---
+ internal/provider/aci/session.go      | 50 ++++++++++++---
+ internal/provider/aci/session_test.go | 88 ++++++++++++++++++++++++++-
+ 2 files changed, 129 insertions(+), 9 deletions(-)
+
+diff --git a/internal/provider/aci/session.go b/internal/provider/aci/session.go
+index 43b74a4..e606950 100644
+--- a/internal/provider/aci/session.go
++++ b/internal/provider/aci/session.go
+@@ -39,10 +39,11 @@ const (
+ 	BindingE2EEPublicKey = "e2ee_public_key_sha256"
+ )
+ 
+-// sessionClaimNames is the typed-claim vocabulary of ACI/1 §8.3.
++// sessionClaimNames is the typed-claim vocabulary of ACI/1 §8.3, with
++// gpu_attested, the earlier name of no_unattested_accelerators.
+ var sessionClaimNames = []string{
+-	"tee_attested", "gpu_attested", "tcb_up_to_date", "os_known_good",
+-	"serving_software_known_good", "model_weights_provenance",
++	"tee_attested", "no_unattested_accelerators", "gpu_attested", "tcb_up_to_date",
++	"os_known_good", "serving_software_known_good", "model_weights_provenance",
+ }
+ 
+ // ChannelBinding is one channel_binding entry of a session (ACI/1 §8.2).
+@@ -145,10 +146,13 @@ var bindingMembers = map[string]struct{ required, optional []string }{
+ 
+ var allBindingMembers = []string{"type", "origin", "spki_sha256", "provider", "key_id", "algorithm", "public_key_sha256"}
+ 
+-// sessionClaimsJSON holds the six typed claims of §8.3 and extra.
++// sessionClaimsJSON holds the six typed claims of §8.3 and extra. The
++// earlier name of no_unattested_accelerators is gpu_attested. A record has
++// one of the two names or both.
+ type sessionClaimsJSON struct {
+ 	TEEAttested              sessionClaimJSON           `json:"tee_attested"`
+-	GPUAttested              sessionClaimJSON           `json:"gpu_attested"`
++	NoUnattestedAccelerators *sessionClaimJSON          `json:"no_unattested_accelerators"`
++	GPUAttested              *sessionClaimJSON          `json:"gpu_attested"`
+ 	TCBUpToDate              sessionClaimJSON           `json:"tcb_up_to_date"`
+ 	OSKnownGood              sessionClaimJSON           `json:"os_known_good"`
+ 	ServingSoftwareKnownGood sessionClaimJSON           `json:"serving_software_known_good"`
+@@ -156,15 +160,30 @@ type sessionClaimsJSON struct {
+ 	Extra                    map[string]json.RawMessage `json:"extra"`
+ }
+ 
++// byName returns the claims that the record has, by name.
+ func (c *sessionClaimsJSON) byName() map[string]sessionClaimJSON {
+-	return map[string]sessionClaimJSON{
++	claims := map[string]sessionClaimJSON{
+ 		"tee_attested":                c.TEEAttested,
+-		"gpu_attested":                c.GPUAttested,
+ 		"tcb_up_to_date":              c.TCBUpToDate,
+ 		"os_known_good":               c.OSKnownGood,
+ 		"serving_software_known_good": c.ServingSoftwareKnownGood,
+ 		"model_weights_provenance":    c.ModelWeightsProvenance,
+ 	}
++	for name, claim := range c.acceleratorClaims() {
++		if claim != nil {
++			claims[name] = *claim
++		}
++	}
++	return claims
++}
++
++// acceleratorClaims returns the accelerator claim under each of its two
++// names. A name that the record does not have is nil.
++func (c *sessionClaimsJSON) acceleratorClaims() map[string]*sessionClaimJSON {
++	return map[string]*sessionClaimJSON{
++		"no_unattested_accelerators": c.NoUnattestedAccelerators,
++		"gpu_attested":               c.GPUAttested,
++	}
+ }
+ 
+ type sessionClaimJSON struct {
+@@ -335,7 +354,8 @@ func listEntry(entry *sessionJSON, value any, prefix string, unknown, missing []
+ // caller to report; no check reads them. An absent member fails unless the rules
+ // allow it: identity may be absent; a full record has evidence.data and no
+ // session_id, a list entry the reverse; each channel binding has exactly
+-// the members of its type; a claim has source and reason exactly when its
++// the members of its type; the claims have no_unattested_accelerators,
++// gpu_attested or both; a claim has source and reason exactly when its
+ // status is not unknown (§8.3).
+ func checkSessionMembers(r *sessionJSON, prefix string, unknown, missing []string, full bool) ([]string, error) {
+ 	var reported []string
+@@ -387,6 +407,20 @@ func checkSessionAbsent(r *sessionJSON, prefix string, missing []string, full bo
+ 			}
+ 		}
+ 	}
++	accelerator := false
++	for name, c := range r.Claims.acceleratorClaims() {
++		switch {
++		case absent["claims."+name]:
++			allowed["claims."+name] = true
++		case c == nil:
++			return fmt.Errorf("claims.%s: expected an object", name)
++		default:
++			accelerator = true
++		}
++	}
++	if !accelerator {
++		return errors.New("claims: no no_unattested_accelerators and no gpu_attested")
++	}
+ 	for name, c := range r.Claims.byName() {
+ 		at := "claims." + name + "."
+ 		if c.Status == "unknown" {
+diff --git a/internal/provider/aci/session_test.go b/internal/provider/aci/session_test.go
+index c717226..d10bec8 100644
+--- a/internal/provider/aci/session_test.go
++++ b/internal/provider/aci/session_test.go
+@@ -1,11 +1,13 @@
+ package aci
+ 
+ import (
++	"bytes"
+ 	"crypto/sha256"
+ 	"encoding/base64"
+ 	"encoding/hex"
+ 	"encoding/json"
+ 	"os"
++	"slices"
+ 	"strings"
+ 	"testing"
+ )
+@@ -202,7 +204,15 @@ func TestParseSessionRejectsMalformedRecords(t *testing.T) {
+ 			b := v["channel_binding"].([]any)[0].(map[string]any)
+ 			b["spki_sha256"] = strings.ToUpper(b["spki_sha256"].(string))
+ 		}},
+-		{"missing claim", func(v map[string]any) { delete(claims(v), "gpu_attested") }},
++		{"missing claim", func(v map[string]any) { delete(claims(v), "tee_attested") }},
++		{"no accelerator claim", func(v map[string]any) { delete(claims(v), "gpu_attested") }},
++		{"null accelerator claim", func(v map[string]any) { claims(v)["no_unattested_accelerators"] = nil }},
++		{"other status of the new accelerator claim", func(v map[string]any) {
++			claims(v)["no_unattested_accelerators"] = map[string]any{"status": "probably", "source": "hardware_proven", "reason": "x"}
++		}},
++		{"unknown accelerator claim with source", func(v map[string]any) {
++			claims(v)["no_unattested_accelerators"] = map[string]any{"status": "unknown", "source": "hardware_proven", "reason": "x"}
++		}},
+ 		{"no extra", func(v map[string]any) { delete(claims(v), "extra") }},
+ 		{"unknown claim with source", func(v map[string]any) {
+ 			claims(v)["model_weights_provenance"] = map[string]any{"status": "unknown", "source": "hardware_proven", "reason": "x"}
+@@ -234,6 +244,82 @@ func TestParseSessionRejectsMalformedRecords(t *testing.T) {
+ 	}
+ }
+ 
++// Gateways served the claim no_unattested_accelerators first as
++// gpu_attested. A record with either name or with both parses, and Claims
++// holds each claim under the name that the record has.
++func TestParseSessionAcceleratorClaimNames(t *testing.T) {
++	newClaim := map[string]any{"status": "unknown"}
++	for _, tc := range []struct {
++		name   string
++		change func(map[string]any)
++		want   []string
++	}{
++		{"earlier name", func(map[string]any) {}, []string{"gpu_attested"}},
++		{"current name", func(v map[string]any) {
++			claims(v)["no_unattested_accelerators"] = claims(v)["gpu_attested"]
++			delete(claims(v), "gpu_attested")
++		}, []string{"no_unattested_accelerators"}},
++		{"both names", func(v map[string]any) {
++			claims(v)["no_unattested_accelerators"] = newClaim
++		}, []string{"gpu_attested", "no_unattested_accelerators"}},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			value := smallSession(t)
++			old := claims(value)["gpu_attested"].(map[string]any)
++			tc.change(value)
++			s, err := ParseSession(withID(t, value))
++			if err != nil {
++				t.Fatal(err)
++			}
++			if len(s.Unknown) != 0 {
++				t.Errorf("members not defined: %q", s.Unknown)
++			}
++			var got []string
++			for name := range s.Claims {
++				if name == "gpu_attested" || name == "no_unattested_accelerators" {
++					got = append(got, name)
++				}
++			}
++			slices.Sort(got)
++			if !slices.Equal(got, tc.want) {
++				t.Fatalf("accelerator claims %q, want %q", got, tc.want)
++			}
++			if c, ok := s.Claims["gpu_attested"]; ok && (c.Status != old["status"] || c.Source != old["source"]) {
++				t.Errorf("gpu_attested = %+v, want %v", c, old)
++			}
++			if c, ok := s.Claims["no_unattested_accelerators"]; ok && tc.name == "both names" && c != (SessionClaim{Status: "unknown"}) {
++				t.Errorf("no_unattested_accelerators = %+v, want status unknown", c)
++			}
++			if len(s.Claims) != 5+len(tc.want) {
++				t.Errorf("%d claims, want %d", len(s.Claims), 5+len(tc.want))
++			}
++		})
++	}
++}
++
++// A list entry follows the same rule for the two names of the accelerator
++// claim.
++func TestParseSessionListAcceleratorClaimNames(t *testing.T) {
++	body := readTestdata(t, "session_list.json")
++	renamed := bytes.ReplaceAll(body, []byte(`"gpu_attested":`), []byte(`"no_unattested_accelerators":`))
++	if bytes.Equal(renamed, body) {
++		t.Fatal("test did not change the list")
++	}
++	sessions, _, err := ParseSessionList(renamed)
++	if err != nil {
++		t.Fatal(err)
++	}
++	for _, s := range sessions {
++		if _, ok := s.Claims["no_unattested_accelerators"]; !ok || len(s.Unknown) != 0 {
++			t.Errorf("session %s: claims %v, members not defined %q", s.ID, s.Claims, s.Unknown)
++		}
++	}
++	removed := bytes.Replace(renamed, []byte(`"no_unattested_accelerators":`), []byte(`"not_a_claim":`), 1)
++	if _, _, err := ParseSessionList(removed); err == nil {
++		t.Error("list entry without an accelerator claim accepted")
++	}
++}
++
+ // key_id is the optional member of an E2EE binding.
+ func TestParseSessionE2EEBindingWithoutKeyID(t *testing.T) {
+ 	value := smallSession(t)
+-- 
+2.44.0
+

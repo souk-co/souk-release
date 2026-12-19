@@ -1,0 +1,54 @@
+# Lint, host tests, CVM render tests, and Rust souk-core tests on GitHub-hosted runners.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.11.26"
+      - name: Install host dependencies
+        run: |
+          uv venv .venv --python 3.13
+          uv pip install --python .venv/bin/python -e './host[test]' ruff==0.16.3 PyYAML
+      - name: Ruff
+        run: |
+          .venv/bin/ruff check .
+          .venv/bin/ruff format --check host model-router kit/credits kit/diagnostics kit/relay e2e connector deploy
+      - name: Host, CVM render, and model-router tests
+        run: |
+          (cd host && ../.venv/bin/python -m pytest -q --basetemp "${{ github.workspace }}/.pytest-runs")
+          .venv/bin/python -m pytest -q deploy/cvm model-router
+
+  souk-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - name: Clippy & Cargo workspace tests (including Wasm guest e2e)
+        working-directory: souk-core
+        run: |
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace

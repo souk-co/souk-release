@@ -1,0 +1,10 @@
+[package]
+name = "souk-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+wasmtime.workspace = true

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Souk emails</title>
+<style>
+:root { --bg: #fbfaf7; --fg: #1d1c1a; --muted: #6b6760; --rule: #e2ded5; --accent: #9a4b1c; --on-accent: #fff; --bad: #a3271c; }
+@media (prefers-color-scheme: dark) { :root { --bg: #171614; --fg: #ebe8e1; --muted: #a29d93; --rule: #34312c; --accent: #e09a6a; --on-accent: #171614; --bad: #f08a7e; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+main { max-width: 36rem; margin: 0 auto; padding: 3rem 1rem 4rem; }
+h1 { font-size: 1.8rem; margin: 0 0 .25rem; }
+[hidden] { display: none !important; }
+button { font: inherit; padding: .42rem .9rem; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
+.error { color: var(--bad); min-height: 1.4em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Stop Souk emails</h1>
+<p>Souk emails you when something is waiting for you. Press the button to stop these emails. You can turn them on again by asking your agent.</p>
+<p><button type="button" id="stop">Stop these emails</button></p>
+<p id="done" hidden>Done. Souk won't email you about waiting things any more.</p>
+<p class="error" role="alert" id="error"></p>
+</main>
+<script>
+document.getElementById("stop").onclick = async () => {
+  document.getElementById("error").textContent = "";
+  try {
+    const response = await fetch(location.pathname, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const answer = response.ok ? await response.json() : null;
+    if (answer && answer.stopped === false) { document.getElementById("error").textContent = "This link isn't one Souk knows. Ask your agent to turn the emails off with souk_notify."; return; }
+    if (!answer) throw new Error();
+    document.getElementById("stop").hidden = true;
+    document.getElementById("done").hidden = false;
+  } catch (error) { document.getElementById("error").textContent = "That didn't work. Try again."; }
+};
+</script>
+</body>
+</html>

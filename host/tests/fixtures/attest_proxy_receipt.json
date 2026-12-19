@@ -1,0 +1,141 @@
+{
+ "_fixture": "Built for Souk's tests with the functions of attest-proxy's attest.py (https://github.com/amiller/attest-proxy, commit 5a4b1fe, MIT): commitment, session_root, report_data and inclusion_proof. That repository ships no sample bundle. Both quotes are synthetic and unsigned: tests supply the quote verifier's verdict. Its witness binding uses tee-daemon's app-attest v2, as the live witness does.",
+ "kind": "edge-tee attested subagent session",
+ "attester": "dstack-cvm",
+ "purpose": "Souk drive",
+ "release": {
+  "profile": "holder-only",
+  "instructed_by": ""
+ },
+ "session_meta_b64": "C2hvbGRlci1vbmx5U291ayBkcml2ZQ==",
+ "call_count": 5,
+ "merkle_root": "b69e454087dc3d8fa4ad9fa61cb4c6da6e093735ecae52569fd8ecdd4996e27a",
+ "session_root": "92019531c72d28e8aff4d3f14d1dbaddfdc6c4ad7af011240f7d8870b8126362",
+ "beacon": {
+  "source": "drand:api.drand.sh",
+  "round": 100,
+  "randomness": "0000000000000000000000000000000000000000000000000000000000000000",
+  "fetched": "2026-11-19T00:00:00Z"
+ },
+ "beacons": [
+  {
+   "source": "drand:api.drand.sh",
+   "round": 100,
+   "randomness": "0000000000000000000000000000000000000000000000000000000000000000",
+   "fetched": "2026-11-19T00:00:00Z"
+  },
+  {
+   "source": "drand:api.drand.sh",
+   "round": 101,
+   "randomness": "0000000000000000000000000000000000000000000000000000000000000001",
+   "fetched": "2026-11-19T00:00:00Z"
+  }
+ ],
+ "report_data": "29e0244c0250b31291b728ff7e44457fb34d85c28b08d65d4b50828d48d60000",
+ "quote": {
+  "quote": "04000000810000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f06dfda6dce1cf904d4e2bab1dc370634cf95cefa2ceb2de2eee127c9382698090d7a4a13e14c536ec6c9c3c8fa87077000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000027b610ab0555482f8a3868524093bdf3cdbe2539f81dfeeb886864654cb2fe3422f7fc36d4bab6fa46683aad11d1ba7b598fde9491427341bc4683b75d10d3e36770af3a36a6954d8b6b7b22aa66358f13e1f172e51b7d6e6710d99a8d8532f9284cde236231d5ddace01104a440fd504df5182a2ad1ac3d2138b80c6a7864bd2c30f69041d8264217f3d24541580cf7977ac1dfe253cf1bf4582615c01a87a28d8e36933f09f2dab4e47e99bcadf2396eb3fca00766359aee75ee60ef766e429e0244c0250b31291b728ff7e44457fb34d85c28b08d65d4b50828d48d60000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "event_log": "[{\"imr\": 3, \"event_type\": 134217729, \"digest\": \"8d307f7640651e8345e61eecbdc3919c4c41e0ebc6f7125e7a5d96fec0a098b4d298be86afd5fe8c9b365d1701889861\", \"event\": \"app-id\", \"event_payload\": \"abababababababababababababababababababab\"}, {\"imr\": 3, \"event_type\": 134217729, \"digest\": \"bb4ea86a437a0a3caf984ed4ef2b8220cde9d6504efe3fbc1e1e5d0cb805aa98bcd45567b84bf0a550420198d0828968\", \"event\": \"compose-hash\", \"event_payload\": \"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\"}]",
+  "vm_config": "{}"
+ },
+ "quote_error": null,
+ "calls": [
+  {
+   "index": 0,
+   "commitment": "1aad31e0f02da5b7840c3c712c5c2238e021ad24299c7de2d032c37a4682a308",
+   "inclusion_proof": [
+    "e9910606e475e3ec6a8591fc8f5b3a6741ca087761c5288748ac6d3ee9ca1e24",
+    "537207d09bf7a3f1dc0b7d1cdd2a817507795208780fe8fc5c3ea8cf69a14521",
+    "64b6b9d80f556f6a4266d7fac5412e66228a2280f4bd91a91de48730e56eafd3"
+   ],
+   "host": "edge-tee.thread",
+   "request_redacted": "{\"event\": \"subject\", \"at\": \"open\", \"ref\": \"0000000000000000000000000000000000000000\"}",
+   "response_b64": ""
+  },
+  {
+   "index": 1,
+   "commitment": "ae860ce93eb4152f50e3ef2e92ed659840744d97058a18a2a291229a52e6feb0",
+   "inclusion_proof": [
+    "c9463c4a13de33dcba705c486eea2bee96cd97ea8d92c2141fa910bc82c765ee",
+    "537207d09bf7a3f1dc0b7d1cdd2a817507795208780fe8fc5c3ea8cf69a14521",
+    "64b6b9d80f556f6a4266d7fac5412e66228a2280f4bd91a91de48730e56eafd3"
+   ],
+   "host": "api.anthropic.com",
+   "request_redacted": "POST /v1/messages\r\n\r\n{\"n\":0}",
+   "response_b64": "SFRUUC8xLjEgMjAwIE9LDQoNCnsibW9kZWwiOiAiY2xhdWRlLWhhaWt1LTQtNS0yMDI1MTAwMSIsICJ1c2FnZSI6IHsiaW5wdXRfdG9rZW5zIjogMywgIm91dHB1dF90b2tlbnMiOiAyfX0=",
+   "usage": {
+    "input": 3,
+    "output": 2,
+    "cached": 0,
+    "models": [
+     "claude-haiku-4-5-20251001"
+    ]
+   }
+  },
+  {
+   "index": 2,
+   "commitment": "55042181f5e6e44266e453e47e7e159756700472039f93d3222c7645b5618fa4",
+   "inclusion_proof": [
+    "2e99f00bbff77fede2ee41a618486389dd9a3cb08f1b6be9b2d90ce31110d078",
+    "b9e97c087aca10a509550ecc2acf495b46f2d71f5e41c70e5ae2af4cb691fc67",
+    "64b6b9d80f556f6a4266d7fac5412e66228a2280f4bd91a91de48730e56eafd3"
+   ],
+   "host": "api.anthropic.com",
+   "request_redacted": "POST /v1/messages\r\n\r\n{\"n\":1}",
+   "response_b64": "SFRUUC8xLjEgMjAwIE9LDQoNCnsibW9kZWwiOiAiY2xhdWRlLWhhaWt1LTQtNS0yMDI1MTAwMSIsICJ1c2FnZSI6IHsiaW5wdXRfdG9rZW5zIjogMywgIm91dHB1dF90b2tlbnMiOiAyfX0=",
+   "usage": {
+    "input": 3,
+    "output": 2,
+    "cached": 0,
+    "models": [
+     "claude-haiku-4-5-20251001"
+    ]
+   }
+  },
+  {
+   "index": 3,
+   "commitment": "2a3b395496bccd5b501698c99c6710597116a6b3c03134fe719aa6d367baf5b5",
+   "inclusion_proof": [
+    "fd9503d8d54ffd43fb8646ac2cfe0a0acf0c243afd9baecf07f513cd8b3537c4",
+    "b9e97c087aca10a509550ecc2acf495b46f2d71f5e41c70e5ae2af4cb691fc67",
+    "64b6b9d80f556f6a4266d7fac5412e66228a2280f4bd91a91de48730e56eafd3"
+   ],
+   "host": "api.anthropic.com",
+   "request_redacted": "POST /v1/messages\r\n\r\n{\"n\":2}",
+   "response_b64": "SFRUUC8xLjEgMjAwIE9LDQoNCnsibW9kZWwiOiAiY2xhdWRlLWhhaWt1LTQtNS0yMDI1MTAwMSIsICJ1c2FnZSI6IHsiaW5wdXRfdG9rZW5zIjogMywgIm91dHB1dF90b2tlbnMiOiAyfX0=",
+   "usage": {
+    "input": 3,
+    "output": 2,
+    "cached": 0,
+    "models": [
+     "claude-haiku-4-5-20251001"
+    ]
+   }
+  },
+  {
+   "index": 4,
+   "commitment": "2b08a3bb77b236e22099536e36aca9b16bfa9df169040793b48f74ef5ff84b82",
+   "inclusion_proof": [
+    "78a0b762f50ca42180c3d059c89c04c6385b9b6012a8eefcf076c4e4a32b302f"
+   ],
+   "host": "edge-tee.thread",
+   "request_redacted": "{\"event\": \"subject\", \"at\": \"close\", \"ref\": \"0000000000000000000000000000000000000000\"}",
+   "response_b64": ""
+  }
+ ],
+ "witness": {
+  "binding": {
+   "preimage": {
+    "domain": "tee-daemon/app-attest/v2",
+    "app_id": "abababababababababababababababababababab",
+    "name": "attest-proxy",
+    "tree_hash": "1212121212121212121212121212121212121212",
+    "app_pubkey": "0434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434343434"
+   },
+   "binding_quote": {
+    "quote": "04000000810000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f06dfda6dce1cf904d4e2bab1dc370634cf95cefa2ceb2de2eee127c9382698090d7a4a13e14c536ec6c9c3c8fa87077000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000027b610ab0555482f8a3868524093bdf3cdbe2539f81dfeeb886864654cb2fe3422f7fc36d4bab6fa46683aad11d1ba7b598fde9491427341bc4683b75d10d3e36770af3a36a6954d8b6b7b22aa66358f13e1f172e51b7d6e6710d99a8d8532f9284cde236231d5ddace01104a440fd504df5182a2ad1ac3d2138b80c6a7864bd2c30f69041d8264217f3d24541580cf7977ac1dfe253cf1bf4582615c01a87a28d8e36933f09f2dab4e47e99bcadf2396eb3fca00766359aee75ee60ef766e47465652d6461656d6f6e2d62696e6431f232abbc8111bd6172876df4b8423b746debd0e20e4e7889af7d6e3c5b4d6dacd97543d95c14f4abb6b510cedf232b0000000000",
+    "event_log": "[{\"imr\": 3, \"event_type\": 134217729, \"digest\": \"8d307f7640651e8345e61eecbdc3919c4c41e0ebc6f7125e7a5d96fec0a098b4d298be86afd5fe8c9b365d1701889861\", \"event\": \"app-id\", \"event_payload\": \"abababababababababababababababababababab\"}, {\"imr\": 3, \"event_type\": 134217729, \"digest\": \"bb4ea86a437a0a3caf984ed4ef2b8220cde9d6504efe3fbc1e1e5d0cb805aa98bcd45567b84bf0a550420198d0828968\", \"event\": \"compose-hash\", \"event_payload\": \"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\"}]",
+    "vm_config": "{}"
+   }
+  }
+ }
+}

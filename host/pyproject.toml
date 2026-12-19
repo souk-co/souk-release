@@ -1,0 +1,43 @@
+[project]
+name = "souk-host"
+license = { text = "MPL-2.0" }
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+  "email-validator==2.3.0",
+  "eth-account==0.13.7",
+  "eth-abi==6.0.0",
+  "pillow==12.3.0",
+  "cryptography==46.0.3",
+  "psycopg[binary]==3.3.6",
+  "httpx==0.28.1",
+  "botocore==1.43.56",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-xdist>=3", "pyright==1.1.407"]
+
+[tool.pyright]
+typeCheckingMode = "basic"
+# The agent runtime is not installed where this check runs; its types are unknown here.
+reportMissingImports = false
+pythonPlatform = "Linux"
+include = ["*.py"]
+exclude = ["tests"]
+extraPaths = ["../kit/diagnostics", "../kit/credits", "../kit/relay"]
+
+[tool.pytest.ini_options]
+markers = ["one_delivery: run a single delivery, without the clock ticks tests otherwise settle"]
+pythonpath = [".", "../kit/diagnostics", "../kit/credits", "../kit/relay"]
+testpaths = ["tests"]
+
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["souk_sdk", "shapes", "store", "stats", "sandbox", "sandbox_types", "web_types", "slim_web", "slim_runtime", "gvisor_sandbox", "anthropic_proxy", "openai_proxy", "egress_proxy", "tool_keys", "tool_fetch", "browser_fetch", "engine", "calls", "lifecycles", "help", "views", "runs", "repin", "tools", "schema", "schedules", "api", "host", "web", "auth", "oauth", "mail", "serve", "debug_archive", "pg_backup", "runtime_runner", "runtime_session", "model_routing", "runtime_natives", "searxng_search", "sealing", "program_audit", "cli_harness", "enclave_signer", "uploads", "webhooks"]
+packages = ["souk_diagnostics", "souk_credits", "souk_relay"]
+package-dir = {souk_diagnostics = "../kit/diagnostics/souk_diagnostics", souk_credits = "../kit/credits/souk_credits", souk_relay = "../kit/relay/souk_relay"}
+

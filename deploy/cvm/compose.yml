@@ -1,0 +1,202 @@
+name: souk-__SOUK_ENV__
+services:
+  net:
+    image: ghcr.io/souk-co/souk-host@sha256:__SOUK_IMAGE_DIGEST__
+    init: true
+    read_only: true
+    cap_drop: &id001
+    - ALL
+    security_opt: &id002
+    - no-new-privileges:true
+    restart: unless-stopped
+    entrypoint:
+    - python
+    - -c
+    - import signal; signal.pause()
+    expose:
+    - '8769'
+  # Hands the host volume to the image's UID 10001 before the host starts. Idempotent.
+  souk-data-owner:
+    image: ghcr.io/souk-co/souk-host@sha256:__SOUK_IMAGE_DIGEST__
+    user: '0:0'
+    read_only: true
+    cap_drop: *id001
+    cap_add:
+    - CHOWN
+    - DAC_READ_SEARCH
+    - FOWNER
+    security_opt: *id002
+    network_mode: none
+    entrypoint:
+    - chown
+    - -R
+    - 10001:10001
+    - /var/lib/souk
+    volumes:
+    - souk-store-__SOUK_DATA_EPOCH__:/var/lib/souk
+  souk-host:
+    init: true
+    read_only: true
+    cap_drop: *id001
+    security_opt: *id002
+    tmpfs: &id003
+    - /tmp:rw,noexec,nosuid,mode=1777
+    image: ghcr.io/souk-co/souk-host@sha256:__SOUK_IMAGE_DIGEST__
+    volumes:
+    - souk-store-__SOUK_DATA_EPOCH__:/var/lib/souk
+    depends_on:
+      souk-data-owner:
+        condition: service_completed_successfully
+      anvil:
+        condition: service_started
+    environment:
+      SOUK_DATA: /var/lib/souk
+      SOUK_BIND: 0.0.0.0:8769
+      SOUK_ENV: __SOUK_ENV__
+      SOUK_RUNTIME: slim
+      RUN_WORKER_CONCURRENCY: '2'
+      MODEL_PROGRESS_TIMEOUT_SECONDS: '180'
+      CONVERSATION_RUN_WORK_SECONDS: '1800'
+      SANDBOX_COMMAND_TIMEOUT_SECONDS: '900'
+      SOUK_MAIL_DIRECTORY: /var/lib/souk/mail
+      SOUK_TEST_SIGNIN_CODE: __SOUK_TEST_SIGNIN_CODE__
+      SOUK_MAIL: __SOUK_MAIL__
+      SES_REGION: __SES_REGION__
+      SES_FROM: __SES_FROM__
+      SOUK_PUBLIC_ORIGIN: __SOUK_PUBLIC_ORIGIN__
+      PROVIDER_KEY: __PROVIDER_KEY__
+      PROVIDER_MODEL: __SOUK_MODEL__
+      PROVIDER_CREDENTIAL_KEY_ID: souk-cvm-2026-10
+      # The test chain below; the host reaches it only on Dev and Staging.
+      SOUK_TEST_CHAIN_RPC: http://127.0.0.1:8545
+      SOUK_PMB_LEAK_URL: __SOUK_PUBLIC_ORIGIN__/api/dev/pmb-proof/claims
+      OPERATION_BUCKET: __OPERATION_BUCKET__
+      OPERATION_OBJECT_STORE_ENDPOINT: ${SEALED_STORE_ENDPOINT:?Supply SEALED_STORE_ENDPOINT}
+      OPERATION_OBJECT_STORE_REGION: ${SEALED_STORE_REGION:?Supply SEALED_STORE_REGION}
+      PROVIDER_API_KEY: ${PROVIDER_API_KEY:?Supply PROVIDER_API_KEY}
+      PROVIDER_CREDENTIAL_ENCRYPTION_KEY: ${PROVIDER_CREDENTIAL_ENCRYPTION_KEY:?Supply
+        PROVIDER_CREDENTIAL_ENCRYPTION_KEY}
+      SOUK_SESSION_KEY: ${SOUK_SESSION_KEY:?Supply SOUK_SESSION_KEY}
+      # Sealed store backups and debug traces go straight to the operations bucket under dstack sealing.
+      OPERATION_OBJECT_STORE_ACCESS_KEY_ID: ${OPERATION_OBJECT_STORE_ACCESS_KEY_ID:?Supply OPERATION_OBJECT_STORE_ACCESS_KEY_ID}
+      OPERATION_OBJECT_STORE_SECRET_ACCESS_KEY: ${OPERATION_OBJECT_STORE_SECRET_ACCESS_KEY:?Supply OPERATION_OBJECT_STORE_SECRET_ACCESS_KEY}
+      SES_SMTP_USERNAME: ${SES_SMTP_USERNAME:?Supply SES_SMTP_USERNAME}
+      SES_SMTP_PASSWORD: ${SES_SMTP_PASSWORD:?Supply SES_SMTP_PASSWORD}
+    network_mode: service:net
+    restart: unless-stopped
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8769/api/agent/connector',
+        timeout=3)
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
+      start_interval: 1s
+  anvil:
+    init: true
+    read_only: true
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    tmpfs: *id003
+    network_mode: service:net
+    image: ghcr.io/foundry-rs/foundry@sha256:2dbf3d0fc58593ad9d01ef57677f93f83f4987acd295d17f303448d82e3a3ae7
+    restart: unless-stopped
+    stop_grace_period: 30s
+    user: 0:0
+    entrypoint:
+    - /bin/sh
+    - -ec
+    - |
+      f=/data/anvil/state.json
+      if [ -s "$$f" ] && [ "$$(tail -c 1 "$$f")" != "}" ]; then mv "$$f" "$$f.cut"; fi
+      exec anvil --host 127.0.0.1 --chain-id 31337 \
+        --mnemonic "test test test test test test test test test test test junk" \
+        --state "$$f" --state-interval 60
+    volumes:
+    - anvil_data:/data/anvil
+  ingress:
+    image: ghcr.io/amiller/dstack-ingress-cpanel@sha256:6ac786063bd003152cc8a3db493d2efb6ab8a81a61588ff55de91267630ea55e
+    restart: unless-stopped
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        if [ -f /etc/letsencrypt/live/__SOUK_DOMAIN__/fullchain.pem ]; then
+          touch /.bootstrapped
+          # A certificate for a domain this CVM no longer serves stays in the volume and in
+          # sha256sum.txt, which members' attestation check refuses: drop it and re-quote.
+          if [ -n "$$(find /evidences -maxdepth 1 -name 'cert-*.pem' ! -name 'cert-__SOUK_DOMAIN__.pem' -print -delete)" ]; then
+            generate-evidences.sh
+          fi
+        fi
+        exec /scripts/entrypoint.sh "$$@"
+      - souk-ingress
+    command:
+      - /bin/bash
+      - -ec
+      - |
+        cat > /etc/haproxy/haproxy.cfg <<'SOUK_HAPROXY'
+        global
+            log stdout format raw local0
+            maxconn 4096
+            pidfile /var/run/haproxy/haproxy.pid
+            ssl-default-bind-ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305
+            ssl-default-bind-ciphersuites TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256
+            ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets
+            ssl-default-bind-curves X25519:prime256v1:secp384r1
+
+        defaults
+            log global
+            mode http
+            option tcplog
+            timeout connect 10s
+            timeout client 86400s
+            timeout server 86400s
+
+        frontend tls_in
+            bind :443 ssl crt /etc/haproxy/certs/ alpn h2,http/1.1
+            acl evidence_method method GET HEAD
+            acl evidence_path path_beg /evidences
+            use_backend be_evidence if evidence_method evidence_path
+            default_backend be_upstream
+
+        backend be_upstream
+            server app1 net:8769 proto h1
+
+        backend be_evidence
+            http-request replace-path /evidences(.*) \1
+            server evidence 127.0.0.1:80 proto h1
+        SOUK_HAPROXY
+        haproxy -c -f /etc/haproxy/haproxy.cfg
+        exec haproxy -W -f /etc/haproxy/haproxy.cfg
+    ports:
+      - "443:443"
+    environment:
+      DNS_PROVIDER: cpanel
+      DOMAIN: __SOUK_DOMAIN__
+      GATEWAY_DOMAIN: __GATEWAY_DOMAIN__
+      CERTBOT_EMAIL: __CERTBOT_EMAIL__
+      CERTBOT_PROPAGATION_SECONDS: "180"
+      SET_CAA: "false"
+      TARGET_ENDPOINT: net:8769
+      CPANEL_HOST: "${CPANEL_HOST:?CPANEL_HOST must be supplied through encrypted env}"
+      CPANEL_USER: "${CPANEL_USER:?CPANEL_USER must be supplied through encrypted env}"
+      CPANEL_TOKEN: "${CPANEL_TOKEN:?CPANEL_TOKEN must be supplied through encrypted env}"
+    volumes:
+      - /var/run/dstack.sock:/var/run/dstack.sock
+      - ingress_letsencrypt:/etc/letsencrypt
+      - ingress_evidences:/evidences
+    depends_on:
+      souk-host: {condition: service_started}
+
+volumes:
+  souk-store-__SOUK_DATA_EPOCH__:
+  anvil_data:
+  ingress_letsencrypt:
+  ingress_evidences:
